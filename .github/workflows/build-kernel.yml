@@ -43,10 +43,10 @@ env:
   DEFCONFIG_ORIGIN_IMAGE: ""
   DEFCONFIG_FROM_BOOT: false
 
-  KERNELSU_SOURCE : ""
-  KERNELSU_BRANCH : ""
+  KERNELSU_SOURCE : "https://github.com/Baka-SU/BakaSU.git"
+  KERNELSU_BRANCH : "v4.2.0-rc3"
 
-  KERNELSU_AUTO_GET : "true"
+  KERNELSU_AUTO_GET : "false"
   KERNELSU_AUTO_FORK : "bakasu"
 
   SUSFS_ENABLE : true
