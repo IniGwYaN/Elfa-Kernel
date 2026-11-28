@@ -2,7 +2,21 @@ name: Build Elfa kernel (Poco F1 beryllium)
 
 on:
   workflow_call:
+    inputs:
+      variant:
+        type: string
+        required: false
+        default: 'dynamic'
   workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Varian partisi fstab: default (System_Ext), nse (Non-System_Ext), dynamic (tanpa injection)'
+        required: true
+        type: choice
+        options:
+          - default
+          - nse
+          - dynamic
 
 env:
   # Device env
@@ -47,6 +61,7 @@ env:
   NEED_SAFE_DTBO : false
 
   ROM_TEXT : "lineage20_a13"
+  VARIANT: "${{ inputs.variant }}"
 
   PYTHON_VERSION: "3"
 
@@ -171,9 +186,36 @@ jobs:
         run: |
           bash $GITHUB_WORKSPACE/misc/iosched_prep.sh
 
+      - name: Apply fstab variant (Chimera-style)
+        shell: bash
+        run: |
+          set -e
+          cd $GITHUB_WORKSPACE/device_kernel
+          V="${{ env.VARIANT }}"
+          echo "FSTAB_VARIANT=$V"
+          case "$V" in
+            nse)
+              echo "[+] Applying NSE (Non-System_Ext) fstab..."
+              patch -p1 < $GITHUB_WORKSPACE/Patches/fstab/fstab-nse.patch
+              ;;
+            default)
+              echo "[+] Applying Default (System_Ext) fstab..."
+              patch -p1 < $GITHUB_WORKSPACE/Patches/fstab/fstab-default.patch
+              ;;
+            dynamic)
+              echo "[+] Dynamic partition variant: skipping fstab injection..."
+              ;;
+            *)
+              echo "[-] Unknown variant: $V"; exit 1
+              ;;
+          esac
       - name: Build Process
         uses: ./.github/workflows/build-process
 
+      - name: Tag artifact with variant
+        shell: bash
+        run: |
+          echo "ROM_TEXT=${{ env.ROM_TEXT }}-${{ env.VARIANT }}" >> $GITHUB_ENV
       - name: Pack Process
         uses: ./.github/workflows/pack-process
 
