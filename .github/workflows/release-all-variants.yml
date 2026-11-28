@@ -1,0 +1,24 @@
+name: Release All Variants (default + NSE + Dynamic)
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Pilih varian (kosongkan = semua 3)'
+        required: false
+        type: choice
+        options:
+          - all
+          - default
+          - nse
+          - dynamic
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [default, nse, dynamic]
+    uses: ./.github/workflows/build-kernel.yml
+    with:
+      variant: ${{ matrix.variant }}
