@@ -1,0 +1,90 @@
+name: Build Miru-Setsuna + SUSFS (dynamic)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git wget xz-utils bc zip cpio
+
+      - name: Get GCC 4.9 toolchains
+        run: |
+          git clone --depth 1 -b android-4.9 https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-gnu-4.9.git gcc64
+          git clone --depth 1 -b android-4.9 https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/arm/arm-linux-gnueabihf-4.9.git gcc32
+          echo "$GITHUB_WORKSPACE/gcc64/bin:$GITHUB_WORKSPACE/gcc32/bin" >> $GITHUB_PATH
+
+      - name: Checkout Miru-Setsuna kernel
+        uses: actions/checkout@v4
+        with:
+          repository: meuira/android_kernel_xiaomi_sdm845
+          ref: staging
+          path: kernel
+
+      - name: Fetch SUSFS v2.2.00 patch (4.9) from NonGKI repo
+        run: |
+          mkdir -p /tmp/Patches/Patch
+          wget -q https://raw.githubusercontent.com/IniGwYaN/NonGKI_Kernel_Build_2nd/mainline/Patches/Patch/susfs_patch_to_4.9.patch -O /tmp/Patches/Patch/susfs_patch_to_4.9.patch
+          wc -l /tmp/Patches/Patch/susfs_patch_to_4.9.patch
+
+      - name: Apply SUSFS patch
+        working-directory: kernel
+        run: |
+          cp /tmp/Patches/Patch/susfs_patch_to_4.9.patch ./
+          if ! patch -p1 < susfs_patch_to_4.9.patch; then
+            echo "PATCH FAILED"
+            find . -name '*.rej' -exec sh -c 'echo --- {}; cat {}' \;
+            exit 1
+          fi
+          rm -f susfs_patch_to_4.9.patch
+          echo "[+] SUSFS patch applied"
+
+      - name: Configure kernel (miru_defconfig + KSU_SUSFS)
+        working-directory: kernel
+        run: |
+          export ARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabihf-
+          make O=out miru_defconfig
+          ./scripts/config --file out/.config --enable KSU_SUSFS
+          ./scripts/config --file out/.config --enable KSU_SUSFS_SUS_PATH
+          ./scripts/config --file out/.config --enable KSU_SUSFS_SUS_MOUNT
+          ./scripts/config --file out/.config --enable KSU_SUSFS_SUS_KSTAT
+          ./scripts/config --file out/.config --disable KSU_SUSFS_SPOOF_UNAME
+          ./scripts/config --file out/.config --enable KSU_SUSFS_ENABLE_LOG
+          ./scripts/config --file out/.config --enable KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
+          ./scripts/config --file out/.config --enable KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+          ./scripts/config --file out/.config --enable KSU_SUSFS_OPEN_REDIRECT
+          ./scripts/config --file out/.config --enable KSU_SUSFS_SUS_MAP
+          ./scripts/config --file out/.config --disable KSU_SUSFS_AUTO_MOUNT_SOURCE_SPOOF
+          make O=out olddefconfig
+          grep -E "KSU_SUSFS" out/.config | head -30
+
+      - name: Build kernel
+        working-directory: kernel
+        run: |
+          export ARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabihf-
+          make O=out CROSS_COMPILE=$CROSS_COMPILE CROSS_COMPILE_ARM32=$CROSS_COMPILE_ARM32 DTC_FLAGS="-f" KCFLAGS="-Wno-error" -j"$(nproc)" Image.gz-dtb
+          ls -la out/arch/arm64/boot/Image.gz-dtb
+
+      - name: Package AnyKernel3
+        run: |
+          git clone --depth 1 https://github.com/osm0sis/AnyKernel3 ak3
+          cp kernel/out/arch/arm64/boot/Image.gz-dtb ak3/
+          cd ak3
+          sed -i 's/device.name1=.*/device.name1=beryllium/' anykernel.sh
+          sed -i 's|block=.*|block=/dev/block/bootdevice/by-name/boot;|' anykernel.sh
+          zip -r9 ../Miru-Setsuna-Dynamic-SUSFS.zip * -x '*.git*'
+          ls -la ../Miru-Setsuna-Dynamic-SUSFS.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: miru-setsuna-dynamic-susfs
+          path: Miru-Setsuna-Dynamic-SUSFS.zip
