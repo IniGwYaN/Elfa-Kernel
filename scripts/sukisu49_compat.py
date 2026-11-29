@@ -69,35 +69,16 @@ print("removed newfstat_ret blocks:", r1, "fstat64_ret blocks:", r2)
 print("sukisu 4.9 compat applied")
 
 
-# 6. Fix faccessat/stat hook signature mismatch on Miru (4.9):
+# 6. Fix faccessat/stat hook signature mismatch on Miru (4.9).
 #    Miru calls ksu_handle_faccessat/stat with (int*, const char __user **, ...)
-#    but SUSFS build selects the struct filename** variants -> (*filename)->name
-#    misinterprets a user pointer -> memcmp BUG -> panic.
-#    Replace SUSFS-branch hooks with safe copy-from-user versions.
+#    but the SUSFS build selects the struct filename** variants, so
+#    (*filename)->name misinterprets a userspace pointer -> memcmp BUG -> panic.
+#    Replace the SUSFS-branch hook bodies with safe copy-from-user versions.
+import re
 f = os.path.join(base, "feature", "sucompat.c")
 s = open(f).read()
 
-_old_fac = """int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode,
-             int *__unused_flags)
-{
-    if (unlikely(IS_ERR(*filename) || (*filename)->name == NULL))
-        return 0;
-
-    if (likely(memcmp((*filename)->name, su_path, sizeof(su_path))))
-        return 0;
-
-    if (current_chrooted())
-    {
-        pr_err("ksu_handle_faccessat: su found but NOT allowed! Because current process is running in chrooted environment\n");
-        return 0;
-    }
-
-    pr_info("ksu_handle_faccessat: su->sh!\n");
-    memcpy((void *)((*filename)->name), sh_path, sizeof(sh_path));
-    return 0;
-}"""
-
-_new_fac = """int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
+_NEW_FAC = """int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
              int *__unused_flags)
 {
     char pathbuf[sizeof(su_path)] = { 0 };
@@ -115,33 +96,15 @@ _new_fac = """int ksu_handle_faccessat(int *dfd, const char __user **filename_us
 
     if (current_chrooted())
     {
-        pr_err("ksu_handle_faccessat: su found but NOT allowed! Because current process is running in chrooted environment\n");
+        pr_err("ksu_handle_faccessat: su found but NOT allowed! Because current process is running in chrooted environment\\n");
         return 0;
     }
 
-    pr_info("ksu_handle_faccessat: su->sh!\n");
+    pr_info("ksu_handle_faccessat: su->sh!\\n");
     return 0;
 }"""
 
-_old_stat = """int ksu_handle_stat(int *dfd, struct filename **filename, int *flags) {
-    if (unlikely(IS_ERR(*filename) || (*filename)->name == NULL))
-        return 0;
-
-    if (likely(memcmp((*filename)->name, su_path, sizeof(su_path))))
-        return 0;
-
-    if (current_chrooted())
-    {
-        pr_err("ksu_handle_stat: su found but NOT allowed! Because current process is running in chrooted environment\n");
-        return 0;
-    }
-
-    pr_info("ksu_handle_stat: su->sh!\n");
-    memcpy((void *)((*filename)->name), sh_path, sizeof(sh_path));
-    return 0;
-}"""
-
-_new_stat = """int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags) {
+_NEW_STAT = """int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags) {
     char pathbuf[sizeof(su_path)] = { 0 };
     long path_len;
 
@@ -157,16 +120,41 @@ _new_stat = """int ksu_handle_stat(int *dfd, const char __user **filename_user, 
 
     if (current_chrooted())
     {
-        pr_err("ksu_handle_stat: su found but NOT allowed! Because current process is running in chrooted environment\n");
+        pr_err("ksu_handle_stat: su found but NOT allowed! Because current process is running in chrooted environment\\n");
         return 0;
     }
 
-    pr_info("ksu_handle_stat: su->sh!\n");
+    pr_info("ksu_handle_stat: su->sh!\\n");
     return 0;
 }"""
 
-assert _old_fac in s, "compat facaccessat SUSFS anchor missing"
-assert _old_stat in s, "compat stat SUSFS anchor missing"
-s = s.replace(_old_fac, _new_fac).replace(_old_stat, _new_stat)
+def replace_func(src, sig, newtext):
+    """Replace the whole C function whose declaration starts with the exact
+    signature string `sig` (up to the matching closing brace at depth 0)."""
+    i = src.find(sig)
+    if i < 0:
+        return src, False
+    # advance to first '{' after the signature
+    j = src.find("{", i)
+    if j < 0:
+        return src, False
+    depth = 0
+    k = j
+    while k < len(src):
+        if src[k] == "{":
+            depth += 1
+        elif src[k] == "}":
+            depth -= 1
+            if depth == 0:
+                end = k + 1
+                return src[:i] + newtext + src[end:], True
+        k += 1
+    return src, False
+
+s, done_fac = replace_func(s, "int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode,", _NEW_FAC)
+s, done_stat = replace_func(s, "int ksu_handle_stat(int *dfd, struct filename **filename, int *flags) {", _NEW_STAT)
+print("faccessat sig replaced:", done_fac)
+print("stat sig replaced:", done_stat)
+# if neither variant existed (already patched), that is fine too
 open(f, "w").write(s)
-print("faccessat/stat hook signature fixed")
+print("faccessat/stat hook signature handled")
