@@ -37,6 +37,9 @@ jobs:
           python3 /tmp/chimera_wifi_fix.py arch/arm64/configs/chimera_defconfig
           echo "--- changed lines ---"
           grep -nE "DEFAULT_TCP_CONG|CFG80211_CRDA_SUPPORT|DNS_RESOLVER|NETFILTER_XT_TARGET_HMARK|SOCK_DIAG|XFRM_INTERFACE|NET_SCH_FQ|TCP_CONG_BBR" arch/arm64/configs/chimera_defconfig
+          # drop stale KernelSU Kconfig ref (dir absent in fork)
+          sed -i '/kernelsu\/Kconfig/d' drivers/Kconfig
+          grep -n kernelsu drivers/Kconfig || echo "kernelsu ref removed"
 
       - name: Build kernel
         run: |
