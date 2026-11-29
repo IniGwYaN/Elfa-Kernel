@@ -92,6 +92,16 @@ jobs:
           done
           find . -name '*.rej' -delete
 
+      - name: Add stubs for NoMount fstat-return hooks (manual-hook only in BakaSU)
+        run: |
+          cat >> fs/susfs.c <<'STUB'
+          /* Stubs for ksu_handle_newfstat_ret / ksu_handle_fstat64_ret (NoMount refs; BakaSU only defines them under CONFIG_KSU_MANUAL_HOOK) */
+          #if defined(CONFIG_KSU_SUSFS)
+          void ksu_handle_newfstat_ret(unsigned int *fd, void **statbuf_ptr) { (void)fd; (void)statbuf_ptr; }
+          void ksu_handle_fstat64_ret(unsigned long *fd, void **statbuf_ptr) { (void)fd; (void)statbuf_ptr; }
+          #endif
+          STUB
+          grep -n 'ksu_handle_newfstat_ret' fs/susfs.c
       - name: Append KSU_SUSFS flags to miru_defconfig
         run: |
           DC=arch/arm64/configs/miru_defconfig
