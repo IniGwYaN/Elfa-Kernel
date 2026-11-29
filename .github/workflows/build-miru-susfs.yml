@@ -123,9 +123,18 @@ jobs:
 
       - name: BakaSU integration - de-static selinux symbols
         run: |
+          # write_op / sel_handle_status_ops (selinuxfs.c)
           sed -i '/sel_handle_status_ops = {/s/^static //' security/selinux/selinuxfs.c
           sed -i '/^static ssize_t (\*write_op\[/s/^static //' security/selinux/selinuxfs.c
+          # selinux_state absent on 4.9 -> also de-static these
+          sed -i 's/^static struct page \*selinux_status_page;/struct page *selinux_status_page;/' security/selinux/ss/status.c
+          sed -i 's/^static DEFINE_MUTEX(selinux_status_lock);/DEFINE_MUTEX(selinux_status_lock);/' security/selinux/ss/status.c
+          sed -i 's/^static DEFINE_MUTEX(sel_mutex);/DEFINE_MUTEX(sel_mutex);/' security/selinux/selinuxfs.c
+          sed -i 's/^static DEFINE_RWLOCK(policy_rwlock);/DEFINE_RWLOCK(policy_rwlock);/' security/selinux/ss/services.c
           grep -n 'write_op\|sel_handle_status_ops' security/selinux/selinuxfs.c | head
+          grep -n 'selinux_status_page\|selinux_status_lock' security/selinux/ss/status.c | head -2
+          grep -n 'sel_mutex' security/selinux/selinuxfs.c | head -1
+          grep -n 'policy_rwlock' security/selinux/ss/services.c | head -1
 
       - name: Build kernel (Image.gz-dtb)
         shell: bash
