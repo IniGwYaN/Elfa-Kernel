@@ -112,7 +112,7 @@ jobs:
             KSU_SUSFS_PRIORITY_UID_FILTER; do
             echo "config $cfg" >> "$KCFG"
             echo "	bool "$cfg"" >> "$KCFG"
-            echo "	depends on KSU_SUSFS" >> "$KCFG"
+            [ "$cfg" != "KSU_SUSFS" ] && echo "	depends on KSU_SUSFS" >> "$KCFG"
             echo "	default y" >> "$KCFG"
             echo "" >> "$KCFG"
           done
