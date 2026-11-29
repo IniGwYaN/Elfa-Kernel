@@ -102,7 +102,7 @@ jobs:
 
       - name: Inject SUSFS Kconfig symbols (stock tiann KernelSU has none)
         run: |
-          KCFG=$(readlink -f drivers/kernelsu)/Kconfig
+          KCFG=$PWD/drivers/Kconfig
           echo '# --- Injected minimal SUSFS Kconfig (miru-susfs build) ---' >> "$KCFG"
           for cfg in \
             KSU_SUSFS KSU_SUSFS_SUS_PATH KSU_SUSFS_SUS_MOUNT \
