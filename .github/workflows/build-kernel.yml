@@ -196,11 +196,11 @@ jobs:
           case "$V" in
             nse)
               echo "[+] Applying NSE (Non-System_Ext) fstab..."
-              patch -p1 < $GITHUB_WORKSPACE/Patches/fstab/fstab-nse.patch
+              patch -p1 < /tmp/Patches/fstab/fstab-nse.patch
               ;;
             default)
               echo "[+] Applying Default (System_Ext) fstab..."
-              patch -p1 < $GITHUB_WORKSPACE/Patches/fstab/fstab-default.patch
+              patch -p1 < /tmp/Patches/fstab/fstab-default.patch
               ;;
             dynamic)
               echo "[+] Dynamic partition variant: skipping fstab injection..."
