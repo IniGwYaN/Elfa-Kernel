@@ -25,12 +25,16 @@ jobs:
           ref: staging
           fetch-depth: 0
 
-      - name: Init submodules (override dead KernelSU URL -> tiann)
+      - name: Init submodules (KernelSU -> BakaSU v4.2.0-rc3)
         run: |
-          git config -f .gitmodules submodule.KernelSU.url https://github.com/tiann/KernelSU.git
-          git config submodule.KernelSU.url https://github.com/tiann/KernelSU.git
-          git submodule update --init --recursive
-          ls -d KernelSU drivers/kernelsu
+          git config -f .gitmodules submodule.KernelSU.url https://github.com/Baka-SU/BakaSU.git
+          git config submodule.KernelSU.url https://github.com/Baka-SU/BakaSU.git
+          git submodule update --init --recursive || true
+          git -C KernelSU remote set-url origin https://github.com/Baka-SU/BakaSU.git
+          git -C KernelSU fetch --depth=1 origin tag v4.2.0-rc3
+          git -C KernelSU checkout v4.2.0-rc3
+          test -d KernelSU/kernel && echo "[+] BakaSU kernel/ present"
+          ls -d KernelSU/kernel drivers/kernelsu
 
       - name: Install deps
         run: |
@@ -92,7 +96,9 @@ jobs:
           for c in CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SPOOF_UNAME CONFIG_KSU_SUSFS_ENABLE_LOG CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER; do
             echo "$c=y" >> "$DC"
           done
-          grep -q "THREAD_INFO_IN_TASK" drivers/kernelsu/Kconfig 2>/dev/null && echo "CONFIG_THREAD_INFO_IN_TASK=y" >> "$DC" || true
+          echo "CONFIG_THREAD_INFO_IN_TASK=y" >> "$DC"
+          echo "[+] SUSFS + THREAD_INFO flags appended to $DC"
+          tail -14 "$DC"
 
       - name: Configure kernel (miru_defconfig + KSU_SUSFS)
         shell: bash
