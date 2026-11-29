@@ -209,6 +209,12 @@ jobs:
               echo "[-] Unknown variant: $V"; exit 1
               ;;
           esac
+      - name: DEBUG disable printk ratelimit (capture suppressed init logs)
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel
+          sed -i 's/#define DEFAULT_RATELIMIT_BURST.*/#define DEFAULT_RATELIMIT_BURST\t\t100000/' include/linux/ratelimit.h
+          sed -i 's/printk_ratelimit_state, 5 \* HZ, 10)/printk_ratelimit_state, 5 * HZ, 100000)/' kernel/printk/printk.c
+          grep -n "DEFAULT_RATELIMIT_BURST\|printk_ratelimit_state" include/linux/ratelimit.h kernel/printk/printk.c
       - name: Build Process
         uses: ./.github/workflows/build-process
       - name: Inject DTB fstab (fix init mount of logical partitions)
