@@ -17,6 +17,7 @@ jobs:
           ref: V4
           token: ${{ secrets.GHPAT }}
           fetch-depth: 1
+          submodules: recursive
 
       - name: Install dependencies
         run: |
