@@ -12,26 +12,11 @@ FTAB = '''
                     dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/vendor";
                     type = "ext4";
                     mnt_flags = "ro,barrier=1,discard";
-                    fsmgr_flags = "wait";
-                    status = "ok";
-                };
-                system {
-                    compatible = "android,system";
-                    dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/system";
-                    type = "ext4";
-                    mnt_flags = "ro,barrier=1,discard";
-                    fsmgr_flags = "wait";
-                    status = "ok";
-                };
-                system_ext {
-                    compatible = "android,system_ext";
-                    dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/cust";
-                    type = "ext4";
-                    mnt_flags = "ro,barrier=1,discard";
-                    fsmgr_flags = "wait";
+                    fsmgr_flags = "wait,slotselect,avb";
                     status = "ok";
                 };
             };
+
 '''
 
 
