@@ -56,6 +56,22 @@ def find_close(s, i):
     return -1
 
 
+def remove_node(s, name):
+    # brace-aware remove of a whole child node (incl. trailing ';')
+    pat = re.compile(r'\n(?P<ws>\s*)' + re.escape(name) + r'\s*\{')
+    m = pat.search(s)
+    if not m:
+        return s
+    op = s.index('{', m.start())
+    cl = find_close(s, op)
+    end = cl + 1
+    while end < len(s) and s[end] in ' \t':
+        end += 1
+    if end < len(s) and s[end] == ';':
+        end += 1
+    return s[:m.start()] + s[end:]
+
+
 def merge_fstab(dts):
     m = re.search(r'(?m)^(\s*)firmware\s*\{', dts)
     if not m:
@@ -79,7 +95,7 @@ def merge_fstab(dts):
         a_close = find_close(dts, a_open)
         body = dts[a_open:a_close]
         # mirror Chimera's /delete-node/ vbmeta; (remove vbmeta subnode from android)
-        body = re.sub(r'\n\s*vbmeta\s*\{[^}]*\}', '', body)
+        body = remove_node(body, 'vbmeta')
         return dts[:a_open] + body + FTAB + dts[a_close:]
     return dts[:fw_close] + '''
             android {
