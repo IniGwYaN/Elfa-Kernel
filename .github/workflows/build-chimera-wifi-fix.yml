@@ -1,0 +1,59 @@
+name: Build Chimera V4 WiFi Fix
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/chimera_wifi_fix.py', '.github/workflows/build-chimera-wifi-fix.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout (Chimera V4 source)
+        uses: actions/checkout@v4
+        with:
+          repository: xMikkkaa/beryllium_kernel_sdm845
+          ref: V4
+          fetch-depth: 1
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev zip zstd cpio openssl
+
+      - name: Download Neutron Clang 23.0.0git
+        run: |
+          mkdir -p $HOME/tc
+          cd $HOME/tc
+          curl -L -o neutron.tar.zst https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/03062026/neutron-clang-03062026.tar.zst
+          tar --zstd -xf neutron.tar.zst
+
+      - name: Apply WiFi fix patch (Chimera -> Miru net config)
+        run: |
+          curl -sL -o /tmp/chimera_wifi_fix.py https://raw.githubusercontent.com/IniGwYaN/Elfa-Kernel/main/scripts/chimera_wifi_fix.py
+          python3 /tmp/chimera_wifi_fix.py arch/arm64/configs/chimera_defconfig
+          echo "--- changed lines ---"
+          grep -nE "DEFAULT_TCP_CONG|CFG80211_CRDA_SUPPORT|DNS_RESOLVER|NETFILTER_XT_TARGET_HMARK|SOCK_DIAG|XFRM_INTERFACE|NET_SCH_FQ|TCP_CONG_BBR" arch/arm64/configs/chimera_defconfig
+
+      - name: Build kernel
+        run: |
+          export TC=$HOME/tc
+          ls $TC
+          export CLANG_DIR=$(find $HOME/tc -maxdepth 2 -type d -name bin | head -1 | xargs dirname)
+          echo "CLANG_DIR=$CLANG_DIR"
+          export PATH=$CLANG_DIR/bin:$PATH
+          export ARCH=arm64 SUBARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip OBJSIZE=llvm-size READELF=llvm-readelf CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- CLANG_TRIPLE=aarch64-linux-gnu- LOCALVERSION="-Chimera-V4-WiFiFix"
+          make O=out chimera_defconfig
+          make -j$(nproc) O=out Image.gz-dtb
+
+      - name: Verify output
+        run: |
+          ls -la out/arch/arm64/boot/Image.gz-dtb
+          cp out/arch/arm64/boot/Image.gz-dtb $HOME/Image.gz-dtb
+
+      - name: Upload kernel image
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chimera-V4-WiFiFix-Image.gz-dtb
+          path: $HOME/Image.gz-dtb
