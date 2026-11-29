@@ -10,11 +10,12 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout (Chimera V4 source)
+      - name: Checkout (Chimera V4 source, private fork)
         uses: actions/checkout@v4
         with:
-          repository: xMikkkaa/beryllium_kernel_sdm845
+          repository: IniGwYaN/beryllium-v6-backport
           ref: V4
+          token: ${{ secrets.GHPAT }}
           fetch-depth: 1
 
       - name: Install dependencies
