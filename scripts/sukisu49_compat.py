@@ -67,3 +67,106 @@ open(f, "w").write(s)
 print("removed newfstat_ret blocks:", r1, "fstat64_ret blocks:", r2)
 
 print("sukisu 4.9 compat applied")
+
+
+# 6. Fix faccessat/stat hook signature mismatch on Miru (4.9):
+#    Miru calls ksu_handle_faccessat/stat with (int*, const char __user **, ...)
+#    but SUSFS build selects the struct filename** variants -> (*filename)->name
+#    misinterprets a user pointer -> memcmp BUG -> panic.
+#    Replace SUSFS-branch hooks with safe copy-from-user versions.
+f = os.path.join(base, "feature", "sucompat.c")
+s = open(f).read()
+
+_old_fac = """int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode,
+             int *__unused_flags)
+{
+    if (unlikely(IS_ERR(*filename) || (*filename)->name == NULL))
+        return 0;
+
+    if (likely(memcmp((*filename)->name, su_path, sizeof(su_path))))
+        return 0;
+
+    if (current_chrooted())
+    {
+        pr_err("ksu_handle_faccessat: su found but NOT allowed! Because current process is running in chrooted environment\n");
+        return 0;
+    }
+
+    pr_info("ksu_handle_faccessat: su->sh!\n");
+    memcpy((void *)((*filename)->name), sh_path, sizeof(sh_path));
+    return 0;
+}"""
+
+_new_fac = """int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
+             int *__unused_flags)
+{
+    char pathbuf[sizeof(su_path)] = { 0 };
+    long path_len;
+
+    if (unlikely(!filename_user || !*filename_user))
+        return 0;
+
+    path_len = ksu_strncpy_from_user_nofault(pathbuf, *filename_user, sizeof(pathbuf));
+    if (unlikely(path_len <= 0))
+        return 0;
+
+    if (likely(memcmp(pathbuf, su_path, sizeof(su_path))))
+        return 0;
+
+    if (current_chrooted())
+    {
+        pr_err("ksu_handle_faccessat: su found but NOT allowed! Because current process is running in chrooted environment\n");
+        return 0;
+    }
+
+    pr_info("ksu_handle_faccessat: su->sh!\n");
+    return 0;
+}"""
+
+_old_stat = """int ksu_handle_stat(int *dfd, struct filename **filename, int *flags) {
+    if (unlikely(IS_ERR(*filename) || (*filename)->name == NULL))
+        return 0;
+
+    if (likely(memcmp((*filename)->name, su_path, sizeof(su_path))))
+        return 0;
+
+    if (current_chrooted())
+    {
+        pr_err("ksu_handle_stat: su found but NOT allowed! Because current process is running in chrooted environment\n");
+        return 0;
+    }
+
+    pr_info("ksu_handle_stat: su->sh!\n");
+    memcpy((void *)((*filename)->name), sh_path, sizeof(sh_path));
+    return 0;
+}"""
+
+_new_stat = """int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags) {
+    char pathbuf[sizeof(su_path)] = { 0 };
+    long path_len;
+
+    if (unlikely(!filename_user || !*filename_user))
+        return 0;
+
+    path_len = ksu_strncpy_from_user_nofault(pathbuf, *filename_user, sizeof(pathbuf));
+    if (unlikely(path_len <= 0))
+        return 0;
+
+    if (likely(memcmp(pathbuf, su_path, sizeof(su_path))))
+        return 0;
+
+    if (current_chrooted())
+    {
+        pr_err("ksu_handle_stat: su found but NOT allowed! Because current process is running in chrooted environment\n");
+        return 0;
+    }
+
+    pr_info("ksu_handle_stat: su->sh!\n");
+    return 0;
+}"""
+
+assert _old_fac in s, "compat facaccessat SUSFS anchor missing"
+assert _old_stat in s, "compat stat SUSFS anchor missing"
+s = s.replace(_old_fac, _new_fac).replace(_old_stat, _new_stat)
+open(f, "w").write(s)
+print("faccessat/stat hook signature fixed")
