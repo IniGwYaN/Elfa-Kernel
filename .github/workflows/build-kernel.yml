@@ -214,82 +214,10 @@ jobs:
       - name: Inject DTB fstab (fix init mount of logical partitions)
         shell: bash
         run: |
-          set -e
           cd $GITHUB_WORKSPACE/device_kernel/out/arch/${{ env.KERNEL_ARCH }}/boot
           DTC=$GITHUB_WORKSPACE/device_kernel/scripts/dtc/dtc
           [ -x "$DTC" ] || DTC=$(command -v dtc)
-          if [ ! -f Image.gz-dtb ]; then echo "no Image.gz-dtb"; exit 0; fi
-          cp -f Image.gz-dtb orig.${{ env.DEVICE_NAME }}.gz-dtb
-          python3 - "$PWD/orig.${{ env.DEVICE_NAME }}.gz-dtb" "$PWD/Image.gz-dtb" "$DTC" <<'PYEOF'
-import sys,struct,subprocess,tempfile,os
-src,dst,dtc=sys.argv[1],sys.argv[2],sys.argv[3]
-data=open(src,'rb').read()
-magic=struct.pack('>I',0xd00dfeed)
-offs=[]; s=0
-while True:
-    i=data.find(magic,s)
-    if i<0: break
-    offs.append(i); s=i+1
-if not offs:
-    print('no FDT found, skip'); sys.exit(0)
-kernel=data[:offs[0]]
-blob=data[offs[0]:]
-chunks=[]; p=0
-while p < len(blob):
-    ts=struct.unpack_from('>I',blob,p+4)[0]
-    chunks.append(blob[p:p+ts]); p+=ts
-print('FDTs:',len(chunks))
-fstab='''
-            firmware {
-                android {
-                    fstab {
-                        compatible = "android,fstab";
-                        vendor {
-                            compatible = "android,vendor";
-                            dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/vendor";
-                            type = "ext4";
-                            mnt_flags = "ro,barrier=1,discard";
-                            fsmgr_flags = "wait";
-                            status = "ok";
-                        };
-                        system {
-                            compatible = "android,system";
-                            dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/system";
-                            type = "ext4";
-                            mnt_flags = "ro,barrier=1,discard";
-                            fsmgr_flags = "wait";
-                            status = "ok";
-                        };
-                        system_ext {
-                            compatible = "android,system_ext";
-                            dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/cust";
-                            type = "ext4";
-                            mnt_flags = "ro,barrier=1,discard";
-                            fsmgr_flags = "wait";
-                            status = "ok";
-                        };
-                    };
-                };
-            };
-'''
-new_chunks=[]
-for i,c in enumerate(chunks):
-    f1=tempfile.mktemp(suffix='.dts')
-    subprocess.run([dtc,'-I','dtb','-O','dts','-o',f1],input=c,check=True)
-    dts=open(f1).read()
-    idx=dts.rstrip().rfind('}')
-    dts2=dts[:idx]+fstab+dts[idx:]
-    f2=tempfile.mktemp(suffix='.dts2')
-    open(f2,'w').write(dts2)
-    out=tempfile.mktemp(suffix='.dtb')
-    subprocess.run([dtc,'-I','dts','-O','dtb','-o',out,f2],check=True)
-    new_chunks.append(open(out,'rb').read())
-    for f in (f1,f2,out):
-        try: os.unlink(f)
-        except: pass
-open(dst,'wb').write(kernel+b''.join(new_chunks))
-print('injected fstab into',len(new_chunks),'FDTs ->',dst)
-PYEOF
+          python3 $GITHUB_WORKSPACE/.github/workflows/inject_fstab.py Image.gz-dtb Image.gz-dtb "$DTC"
 
       - name: Tag artifact with variant
         shell: bash
