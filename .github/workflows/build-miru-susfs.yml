@@ -107,6 +107,15 @@ jobs:
           tail -20 "$DC"
 
       - name: Configure kernel (miru_defconfig + KSU_SUSFS)
+      - name: Add linux/static_call.h compat shim (SukiSU builtin, 4.9 has none)
+        run: |
+          cat > include/linux/static_call.h <<'EOF'
+          #ifndef _LINUX_STATIC_CALL_H
+          #define _LINUX_STATIC_CALL_H
+          /* 4.9 compat shim for SukiSU Nova builtin (no static_call API used) */
+          #endif
+          EOF
+          test -f include/linux/static_call.h && echo 'static_call.h shim in place'
         shell: bash
         run: |
           export ARCH=arm64 SUBARCH=arm64
