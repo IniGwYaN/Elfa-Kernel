@@ -7,13 +7,24 @@ import sys, struct, subprocess, tempfile, os, re
 FTAB = '''
             fstab {
                 compatible = "android,fstab";
-                vendor {
-                    compatible = "android,vendor";
-                    dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/vendor";
+                system {
+                    compatible = "android,system";
+                    dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/system";
                     type = "ext4";
                     mnt_flags = "ro,barrier=1,discard";
-                    fsmgr_flags = "wait,slotselect,avb";
+                    fsmgr_flags = "wait";
                     status = "ok";
+                };
+                system_ext {
+                    compatible = "android,system_ext";
+                    dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/cust";
+                    type = "ext4";
+                    mnt_flags = "ro,barrier=1,discard";
+                    fsmgr_flags = "wait";
+                    status = "ok";
+                };
+                vendor {
+                    fsmgr_flags = "wait";
                 };
             };
 
@@ -66,7 +77,10 @@ def merge_fstab(dts):
         a_abs = m.end() + am.start()
         a_open = dts.index('{', a_abs)
         a_close = find_close(dts, a_open)
-        return dts[:a_close] + FTAB + dts[a_close:]
+        body = dts[a_open:a_close]
+        # mirror Chimera's /delete-node/ vbmeta; (remove vbmeta subnode from android)
+        body = re.sub(r'\n\s*vbmeta\s*\{[^}]*\}', '', body)
+        return dts[:a_open] + body + FTAB + dts[a_close:]
     return dts[:fw_close] + '''
             android {
 ''' + FTAB + '''
