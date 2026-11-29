@@ -90,6 +90,11 @@ jobs:
           done
           find . -name '*.rej' -delete
 
+      - name: Add SUSFS KSU-domain helper (wrapper for tiann is_ksu_domain)
+        run: |
+          printf '\nextern bool is_ksu_domain(void);\nbool susfs_is_current_ksu_domain(void) { return is_ksu_domain(); }\n' >> fs/susfs.c
+          grep -n 'susfs_is_current_ksu_domain' fs/susfs.c
+
       - name: Append KSU_SUSFS flags to miru_defconfig
         run: |
           DC=arch/arm64/configs/miru_defconfig
