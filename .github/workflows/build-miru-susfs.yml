@@ -23,8 +23,14 @@ jobs:
         with:
           repository: meuira/android_kernel_xiaomi_sdm845
           ref: staging
-          submodules: recursive
           fetch-depth: 0
+
+      - name: Init submodules (override dead KernelSU URL -> tiann)
+        run: |
+          git config -f .gitmodules submodule.KernelSU.url https://github.com/tiann/KernelSU.git
+          git config submodule.KernelSU.url https://github.com/tiann/KernelSU.git
+          git submodule update --init --recursive
+          ls -d KernelSU drivers/kernelsu
 
       - name: Install deps
         run: |
