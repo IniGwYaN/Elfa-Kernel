@@ -39,7 +39,8 @@ jobs:
 
       - name: Apply SukiSU 4.9 compat patches
         run: |
-          python3 scripts/sukisu49_compat.py
+          curl -sL https://raw.githubusercontent.com/IniGwYaN/Elfa-Kernel/main/scripts/sukisu49_compat.py -o /tmp/sukisu49_compat.py
+          python3 /tmp/sukisu49_compat.py
           grep -n 'KSU_CAN_USE_KPM' KernelSU/kernel/kernel_compat.h
           grep -n 'kvcalloc' KernelSU/kernel/kernel_includes.h | tail -1
 
