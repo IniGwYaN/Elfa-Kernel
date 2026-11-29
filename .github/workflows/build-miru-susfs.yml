@@ -121,6 +121,12 @@ jobs:
             patch -p1 < "patches/overclock/sdm845-gpu-clock-frequency-${FREQ}.patch"
           fi
 
+      - name: BakaSU integration - de-static selinux symbols
+        run: |
+          sed -i '/sel_handle_status_ops = {/s/^static //' security/selinux/selinuxfs.c
+          sed -i '/^static ssize_t (\*write_op\[/s/^static //' security/selinux/selinuxfs.c
+          grep -n 'write_op\|sel_handle_status_ops' security/selinux/selinuxfs.c | head
+
       - name: Build kernel (Image.gz-dtb)
         shell: bash
         run: |
