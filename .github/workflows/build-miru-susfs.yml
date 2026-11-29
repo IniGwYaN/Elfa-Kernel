@@ -29,11 +29,13 @@ jobs:
         run: |
           git config -f .gitmodules submodule.KernelSU.url https://github.com/Baka-SU/BakaSU.git
           git config submodule.KernelSU.url https://github.com/Baka-SU/BakaSU.git
-          git submodule update --init --recursive || true
+          git submodule update --init KernelSU || true
           git -C KernelSU remote set-url origin https://github.com/Baka-SU/BakaSU.git
           git -C KernelSU fetch --depth=1 origin tag v4.2.0-rc3
           git -C KernelSU checkout v4.2.0-rc3
+          git submodule update --init --recursive Baseband-guard NoMount || true
           test -d KernelSU/kernel && echo "[+] BakaSU kernel/ present"
+          test -f fs/nomount/Kconfig && echo "[+] NoMount Kconfig present"
           ls -d KernelSU/kernel drivers/kernelsu
 
       - name: Install deps
