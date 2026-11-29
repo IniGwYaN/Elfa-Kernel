@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev zip zstd cpio openssl
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev zip zstd cpio openssl gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi
 
       - name: Download Neutron Clang 23.0.0git
         run: |
