@@ -38,9 +38,32 @@ fb = ("#ifndef KSU_COMPAT_HAS_CURRENT_SID\n"
       "static inline u32 current_sid(void)\n{\n    u32 sid;\n"
       "    security_task_getsecid(current, &sid);\n    return sid;\n}\n"
       "#endif\n\n")
-if s.startswith(fb):
-    print("selinux fallback already present")
-else:
+if not s.startswith(fb):
     open(f, "w").write(fb + s)
+
+# 5. Remove Miru's tiann-style newfstat/fstat64 ret_hooks from fs/stat.c
+#    (SukiSU builtin defines no ksu_handle_newfstat_ret/fstat64_ret)
+f = os.path.join(os.getcwd(), "fs", "stat.c")
+s = open(f).read()
+blk1 = ("""#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_KPROBES_KSUD)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeclaration-after-statement"
+\textern void ksu_handle_newfstat_ret(unsigned int *, struct stat __user **);
+\tksu_handle_newfstat_ret(&fd, &statbuf);
+#pragma GCC diagnostic pop
+#endif
+""")
+blk2 = ("""#if defined(CONFIG_KSU) && !defined(CONFIG_KSU_KPROBES_KSUD) // for 32-bit
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeclaration-after-statement"
+\textern void ksu_handle_fstat64_ret(unsigned long *, struct stat64 __user **);
+\tksu_handle_fstat64_ret(&fd, &statbuf);
+#pragma GCC diagnostic pop
+#endif
+""")
+r1 = s.count(blk1); r2 = s.count(blk2)
+s = s.replace(blk1, "").replace(blk2, "")
+open(f, "w").write(s)
+print("removed newfstat_ret blocks:", r1, "fstat64_ret blocks:", r2)
 
 print("sukisu 4.9 compat applied")
