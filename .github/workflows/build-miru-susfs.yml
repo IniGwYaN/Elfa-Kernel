@@ -25,16 +25,17 @@ jobs:
           ref: staging
           fetch-depth: 0
 
-      - name: Init submodules (KernelSU -> tiann v3.3.1, stock Miru)
+      - name: Init submodules (KernelSU -> SukiSU Nova builtin branch)
         run: |
-          git config -f .gitmodules submodule.KernelSU.url https://github.com/tiann/KernelSU.git
-          git config submodule.KernelSU.url https://github.com/tiann/KernelSU.git
+          git config -f .gitmodules submodule.KernelSU.url https://github.com/SukiSU-Nova/SukiSU-Nova.git
+          git config submodule.KernelSU.url https://github.com/SukiSU-Nova/SukiSU-Nova.git
           git submodule update --init KernelSU || true
-          git -C KernelSU remote set-url origin https://github.com/tiann/KernelSU.git
-          git -C KernelSU fetch --depth=1 origin 9a02a5c1e552fb21cdb505c3c0428901eca43848
-          git -C KernelSU checkout 9a02a5c1e552fb21cdb505c3c0428901eca43848
+          git -C KernelSU remote set-url origin https://github.com/SukiSU-Nova/SukiSU-Nova.git
+          git -C KernelSU fetch --depth=1 origin builtin
+          git -C KernelSU checkout --detach FETCH_HEAD
           git submodule update --init --recursive Baseband-guard NoMount || true
           ls -d KernelSU/kernel drivers/kernelsu
+          git -C KernelSU log --oneline -1
 
       - name: Install deps
         run: |
@@ -90,39 +91,20 @@ jobs:
           done
           find . -name '*.rej' -delete
 
-      - name: Add SUSFS KSU-domain helper (wrapper for tiann is_ksu_domain)
-        run: |
-          printf '\nextern bool is_ksu_domain(void);\nbool susfs_is_current_ksu_domain(void) { return is_ksu_domain(); }\n' >> fs/susfs.c
-          grep -n 'susfs_is_current_ksu_domain' fs/susfs.c
-
-      - name: Append KSU_SUSFS flags to miru_defconfig
+      - name: Append KSU_SUSFS + KALLSYMS flags to miru_defconfig
         run: |
           DC=arch/arm64/configs/miru_defconfig
-          for c in CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SPOOF_UNAME CONFIG_KSU_SUSFS_ENABLE_LOG CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER; do
+          for c in CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SPOOF_UNAME CONFIG_KSU_SUSFS_ENABLE_LOG CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER; do
             echo "$c=y" >> "$DC"
           done
+          echo "CONFIG_KALLSYMS=y" >> "$DC"
+          echo "CONFIG_KALLSYMS_ALL=y" >> "$DC"
           echo "CONFIG_THREAD_INFO_IN_TASK=y" >> "$DC"
-          echo "[+] SUSFS + THREAD_INFO flags appended to $DC"
-          tail -14 "$DC"
-
-      - name: Inject SUSFS Kconfig symbols (stock tiann KernelSU has none)
-        run: |
-          KCFG=$PWD/drivers/Kconfig
-          echo '# --- Injected minimal SUSFS Kconfig (miru-susfs build) ---' >> "$KCFG"
-          for cfg in \
-            KSU_SUSFS KSU_SUSFS_SUS_PATH KSU_SUSFS_SUS_MOUNT \
-            KSU_SUSFS_SPOOF_UNAME KSU_SUSFS_ENABLE_LOG \
-            KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
-            KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
-            KSU_SUSFS_PRIORITY_UID_FILTER; do
-            echo "config $cfg" >> "$KCFG"
-            echo "	bool "$cfg"" >> "$KCFG"
-            [ "$cfg" != "KSU_SUSFS" ] && echo "	depends on KSU_SUSFS" >> "$KCFG"
-            echo "	default y" >> "$KCFG"
-            echo "" >> "$KCFG"
-          done
-          grep -c "KSU_SUSFS" "$KCFG"
-          ls -l "$KCFG"
+          echo '# CONFIG_KSU_SUSFS_SUS_KSTAT is not set' >> "$DC"
+          echo '# CONFIG_KSU_SUSFS_OPEN_REDIRECT is not set' >> "$DC"
+          echo '# CONFIG_KSU_SUSFS_SUS_MAP is not set' >> "$DC"
+          echo "[+] SUSFS + KALLSYMS + THREAD_INFO flags appended to $DC"
+          tail -20 "$DC"
 
       - name: Configure kernel (miru_defconfig + KSU_SUSFS)
         shell: bash
