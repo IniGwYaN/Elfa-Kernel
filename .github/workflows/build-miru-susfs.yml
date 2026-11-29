@@ -70,7 +70,7 @@ jobs:
           REJ=$(find . -name '*.rej' | sed 's|^\./||')
           for f in $REJ; do
             case "$f" in
-              fs/stat.c|fs/proc/task_mmu.c)
+              fs/stat.c.rej|fs/proc/task_mmu.c.rej)
                 echo "Ignoring optional-feature reject (SUS_KSTAT/OPEN_REDIRECT/SUS_MAP): $f";;
               *)
                 echo "CRITICAL REJECT in $f:"; cat "$f"; exit 1;;
