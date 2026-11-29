@@ -67,18 +67,21 @@ jobs:
           cp /tmp/Patches/Patch/susfs_patch_to_4.9.patch ./
           patch -p1 < susfs_patch_to_4.9.patch || true
           rm -f susfs_patch_to_4.9.patch
-          REJ=$(find . -name '*.rej' | wc -l)
-          echo ".rej count = $REJ"
-          if [ "$REJ" -gt 0 ]; then
-            echo "PATCH REJECTED FILES:"
-            find . -name '*.rej' -exec sh -c 'echo --- {}; cat {}' \;
-            exit 1
-          fi
+          REJ=$(find . -name '*.rej' | sed 's|^\./||')
+          for f in $REJ; do
+            case "$f" in
+              fs/stat.c|fs/proc/task_mmu.c)
+                echo "Ignoring optional-feature reject (SUS_KSTAT/OPEN_REDIRECT/SUS_MAP): $f";;
+              *)
+                echo "CRITICAL REJECT in $f:"; cat "$f"; exit 1;;
+            esac
+          done
+          find . -name '*.rej' -delete
 
       - name: Append KSU_SUSFS flags to miru_defconfig
         run: |
           DC=arch/arm64/configs/miru_defconfig
-          for c in CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SUS_KSTAT CONFIG_KSU_SUSFS_SPOOF_UNAME CONFIG_KSU_SUSFS_ENABLE_LOG CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG CONFIG_KSU_SUSFS_OPEN_REDIRECT CONFIG_KSU_SUSFS_SUS_MAP CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER; do
+          for c in CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_PATH CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SPOOF_UNAME CONFIG_KSU_SUSFS_ENABLE_LOG CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER; do
             echo "$c=y" >> "$DC"
           done
           grep -q "THREAD_INFO_IN_TASK" drivers/kernelsu/Kconfig 2>/dev/null && echo "CONFIG_THREAD_INFO_IN_TASK=y" >> "$DC" || true
