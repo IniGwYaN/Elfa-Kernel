@@ -43,7 +43,7 @@ jobs:
           export CLANG_DIR=$(find $HOME/tc -maxdepth 2 -type d -name bin | head -1 | xargs dirname)
           echo "CLANG_DIR=$CLANG_DIR"
           export PATH=$CLANG_DIR/bin:$PATH
-          export ARCH=arm64 SUBARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip OBJSIZE=llvm-size READELF=llvm-readelf CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- CLANG_TRIPLE=aarch64-linux-gnu- LOCALVERSION="-Chimera-V4-WiFiFix"
+          export ARCH=arm64 SUBARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip OBJSIZE=llvm-size READELF=llvm-readelf CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- CLANG_TRIPLE=aarch64-linux-gnu- LOCALVERSION="-Chimera-V4"
           make O=out chimera_defconfig
           make -j$(nproc) O=out Image.gz-dtb
 
