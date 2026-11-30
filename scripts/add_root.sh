@@ -2546,14 +2546,8 @@ _mn = os.path.join(D,"infra/su_mount_ns.c")
 _ms = open(_mn).read()
 if "extern long sys_setns" not in _ms:
     _ms = _ms.replace("extern long __arm64_sys_setns(const struct pt_regs *regs);",
-                      "extern long __arm64_sys_setns(const struct pt_regs *regs);
-")
-    _ms = _ms.replace("extern long __arm64_sys_setns(const struct pt_regs *regs);
-",
-                      "extern long __arm64_sys_setns(const struct pt_regs *regs);
-"
-                      "extern long sys_setns(int fd, int nstype);
-")
+                      "extern long __arm64_sys_setns(const struct pt_regs *regs);\n" +
+                      "extern long sys_setns(int fd, int nstype);\n", 1)
     _ms = _ms.replace("return __arm64_sys_setns(&regs);", "return sys_setns(fd, flags);")
     _ms = _ms.replace("return __x64_sys_setns(&regs);", "return sys_setns(fd, flags);")
     open(_mn,"w").write(_ms)
