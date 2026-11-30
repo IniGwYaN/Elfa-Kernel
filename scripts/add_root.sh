@@ -39,14 +39,18 @@ else:
     print("selinux hook already present")
 PY
 
-# KernelSU Kconfig: KSU depends on KPROBES || SUSFS. channelFS is not a real symbol, so
-# KPROBES must be enabled or CONFIG_KSU gets dropped by kconfig sync.
-sed -i "/^# CONFIG_KPROBES is not set/c\\CONFIG_KPROBES=y" "$CFG"
-grep -q "^CONFIG_KPROBES=y" "$CFG" || echo "CONFIG_KPROBES=y" >> "$CFG"
-# ---------- 3. Wifi fix only; defconfig already has KSU/SUSFS ----------
+# ---------- 3. Wifi fix + defconfig tweaks ----------
 CFG=arch/arm64/configs/chimera_defconfig
 curl -sL -o /tmp/wifi_fix.py https://raw.githubusercontent.com/IniGwYaN/Elfa-Kernel/main/scripts/chimera_wifi_fix.py
 python3 /tmp/wifi_fix.py "$CFG"
-echo "[+] KSU/SUSFS defconfig lines:"
-grep -nE "CONFIG_KSU" "$CFG" | head -25
+
+# KernelSU Kconfig: KSU depends on KPROBES || SUSFS. SUSFS is not a real symbol,
+# so KPROBES must be enabled or CONFIG_KSU gets dropped by kconfig sync.
+grep -q "^CONFIG_KPROBES=y" "$CFG" || {
+  sed -i "/^# CONFIG_KPROBES is not set/c\CONFIG_KPROBES=y" "$CFG"
+  grep -q "^CONFIG_KPROBES=y" "$CFG" || echo "CONFIG_KPROBES=y" >> "$CFG"
+}
+
+echo "[+] KSU/SUSFS/KPROBES defconfig lines:"
+grep -nE "CONFIG_KSU|CONFIG_KPROBES" "$CFG" | head -30
 echo "[+] done"
