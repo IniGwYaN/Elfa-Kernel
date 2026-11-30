@@ -265,6 +265,163 @@ void __exit ksu_lsm_hook_exit(void)
 """
 open(os.path.join(D,"hook/lsm_hook.c"),"w").write(LSM_49)
 print("lsm_hook.c rewritten for 4.9")
+# 3d) rewrite arm64 patch_memory.c for 4.9 (4-level paging, no p4d)
+PM_49 = """/* SPDX-License-Identifier: GPL-2.0-only */
+#ifdef __aarch64__
+
+#include "../patch_memory.h"
+#include "klog.h"
+#include "linux/cpumask.h"
+#include "linux/gfp.h"
+#include "linux/uaccess.h"
+#include "linux/stop_machine.h"
+#include "asm/cacheflush.h"
+#include "asm-generic/fixmap.h"
+
+unsigned long phys_from_virt(unsigned long addr, int *err)
+{
+    struct mm_struct *mm = &init_mm;
+    pgd_t *pgd;
+    pud_t *pud;
+    pmd_t *pmd;
+    pte_t *pte;
+
+    *err = 0;
+
+    pgd = pgd_offset(mm, addr);
+    if (pgd_none(*pgd) || pgd_bad(*pgd))
+        goto fail;
+    pr_debug("pgd of 0x%lx p=0x%lx v=0x%lx", addr, (uintptr_t)pgd, (uintptr_t)pgd_val(*pgd));
+
+    pud = pud_offset(pgd, addr);
+    if (pud_none(*pud) || pud_bad(*pud))
+        goto fail;
+    pr_debug("pud of 0x%lx p=0x%lx v=0x%lx", addr, (uintptr_t)pud, (uintptr_t)pud_val(*pud));
+#if defined(pud_leaf)
+    if (pud_leaf(*pud)) {
+        pr_debug("Address 0x%lx maps to a PUD-level huge page", addr);
+        return __pud_to_phys(*pud) + ((addr & ~PUD_MASK));
+    }
+#endif
+
+    pmd = pmd_offset(pud, addr);
+    pr_debug("pmd of 0x%lx p=0x%lx v=0x%lx", addr, (uintptr_t)pmd, (uintptr_t)pmd_val(*pmd));
+#if defined(pmd_leaf)
+    if (pmd_leaf(*pmd)) {
+        pr_debug("Address 0x%lx maps to a PMD-level huge page", addr);
+        return __pmd_to_phys(*pmd) + ((addr & ~PMD_MASK));
+    }
+#endif
+
+    if (pmd_none(*pmd) || pmd_bad(*pmd))
+        goto fail;
+
+    pte = pte_offset_kernel(pmd, addr);
+    if (!pte || !pte_present(*pte))
+        goto fail;
+
+    return (pte_pfn(*pte) << PAGE_SHIFT) + ((addr & ~PAGE_MASK));
+
+fail:
+    *err = -ENOENT;
+    return 0;
+}
+
+#if KSU_NEW_DCACHE_FLUSH
+#define ksu_flush_dcache(start, sz)                                                                                    \
+    ({                                                                                                                 \
+        unsigned long __start = (start);                                                                               \
+        unsigned long __end = __start + (sz);                                                                          \
+        dcache_clean_inval_poc(__start, __end);                                                                        \
+    })
+#define ksu_flush_icache(start, end) caches_clean_inval_pou
+#else
+#define ksu_flush_dcache(start, sz) __flush_dcache_area((void *)start, sz)
+#define ksu_flush_icache(start, end) flush_icache_range((unsigned long)(start), (unsigned long)(end))
+#endif
+
+struct patch_text_info {
+    void *dst;
+    void *src;
+    size_t len;
+    atomic_t cpu_count;
+    int flags;
+};
+
+static int ksu_patch_text_nosync(void *dst, void *src, size_t len, int flags)
+{
+    pr_debug("patch dst=0x%lx src=0x%lx len=%ld", (unsigned long)dst, (unsigned long)src, len);
+
+    unsigned long p = (unsigned long)dst;
+    int ret;
+
+    int phy_err;
+    unsigned long phy = phys_from_virt(p, &phy_err);
+    if (phy_err) {
+        ret = phy_err;
+        pr_err("failed to find phy addr for patch dst addr 0x%lx", p);
+        goto err;
+    }
+    pr_debug("phy addr for patch 0x%lx: 0x%lx", p, phy);
+
+    void *map = set_fixmap_offset(FIX_TEXT_POKE0, phy);
+    pr_debug("fixmap addr for patch 0x%lx: 0x%lx", p, (unsigned long)map);
+
+    memcpy(map, src, len);
+    ret = 0;
+
+    clear_fixmap(FIX_TEXT_POKE0);
+
+    if (!ret) {
+        if (flags & KSU_PATCH_TEXT_FLUSH_ICACHE)
+            ksu_flush_icache((uintptr_t)dst, (uintptr_t)dst + len);
+        if (flags & KSU_PATCH_TEXT_FLUSH_DCACHE)
+            ksu_flush_dcache(dst, len);
+    }
+
+err:
+    pr_debug("patch result=%d", ret);
+    return ret;
+}
+
+static int ksu_patch_text_cb(void *arg)
+{
+    struct patch_text_info *pp = arg;
+    void *dst = pp->dst, *src = pp->src;
+    size_t len = pp->len;
+    int flags = pp->flags;
+
+    int ret = 0;
+
+    if (atomic_inc_return(&pp->cpu_count) == num_online_cpus()) {
+        ret = ksu_patch_text_nosync(dst, src, len, flags);
+        atomic_inc(&pp->cpu_count);
+    } else {
+        while (atomic_read(&pp->cpu_count) <= num_online_cpus())
+            cpu_relax();
+        isb();
+    }
+
+    return ret;
+}
+
+int ksu_patch_text(void *dst, void *src, size_t len, int flags)
+{
+    struct patch_text_info info = {
+        .dst = dst,
+        .src = src,
+        .len = len,
+        .cpu_count = ATOMIC_INIT(0),
+        .flags = flags,
+    };
+
+    return stop_machine(ksu_patch_text_cb, &info, cpu_online_mask);
+}
+
+#endif /* __aarch64__ */
+"""
+open(os.path.join(D,"hook/arm64/patch_memory.c"),"w").write(PM_49)
+print("patch_memory.c rewritten for 4.9")
 MAP = {
   "<linux/compiler_types.h>": "<linux/compiler.h>",
   "<linux/pgtable.h>": "<asm/pgtable.h>",
