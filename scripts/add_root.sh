@@ -12,6 +12,8 @@ git clone --filter=blob:none https://github.com/shoey63/KernelSU /tmp/SukiSU 2>/
 git -C /tmp/SukiSU checkout 43d8ce603a2a61845aafa612efc2878ccbfe1618 2>/dev/null
 mkdir -p drivers/kernelsu
 cp -a /tmp/SukiSU/kernel/. drivers/kernelsu/
+# top-level uapi/ (app_profile.h etc) lives outside kernel/ in this repo
+cp -a /tmp/SukiSU/uapi drivers/kernelsu/
 rm -f drivers/kernelsu/setup.sh
 
 # wiring (idempotent)
