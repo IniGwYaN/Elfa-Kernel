@@ -2415,6 +2415,42 @@ if _n:
     print("dispatch.c dead hook_mode/version_tag removed:", _n)
 else:
     print("dispatch.c: dead block not found (check)")
+# 3q) supercall.c: 4.9 fixes (utsname via init_uts_ns.name, magic defines, drop missing compat dump)
+_p = os.path.join(D, "supercall/supercall.c")
+_c = open(_p).read()
+if "#include <linux/utsname.h>" not in _c:
+    _c = _c.replace("#include <linux/version.h>", "#include <linux/version.h>\n#include <linux/utsname.h>", 1)
+_defs = """
+#ifndef CHANGE_MANAGER_UID
+#define CHANGE_MANAGER_UID 0x10001
+#endif
+#ifndef CHANGE_KSUVER
+#define CHANGE_KSUVER 0x10002
+#endif
+#ifndef GET_SULOG_DUMP_V2
+#define GET_SULOG_DUMP_V2 0x10003
+#endif
+#ifndef CHANGE_SPOOF_UNAME
+#define CHANGE_SPOOF_UNAME 0x10004
+#endif
+"""
+if "CHANGE_MANAGER_UID" not in _c.splitlines()[0] and "CHANGE_MANAGER_UID" not in _c[:2000]:
+    _c = _c.replace("uint32_t ksuver_override = 0;", "uint32_t ksuver_override = 0;" + _defs, 1)
+# drop GET_SULOG_DUMP_V2 block (ksu_sulog_handle_compat_dump missing in 43d8ce60)
+import re as _re2
+_pat2 = _re2.compile(r"    if \(magic2 == GET_SULOG_DUMP_V2\) \n.*?\n    }\n\n", _re2.S)
+_c, _n2 = _pat2.subn("", _c)
+if _n2:
+    print("dispatch supercall.c: drop compat dump block")
+# utsname()/uts_sem -> init_uts_ns.name (4.9 has no exported uts_sem)
+_c = _c.replace("struct new_utsname *u = utsname();", "struct new_utsname *u = &init_uts_ns.name;")
+_c = _c.replace("struct new_utsname *u_curr = utsname();", "struct new_utsname *u_curr = &init_uts_ns.name;")
+_c = _c.replace("        down_write(&uts_sem);\n", "")
+_c = _c.replace("        up_write(&uts_sem);\n", "")
+# TWA_RESUME -> true (4.9 task_work_add)
+_c = _c.replace("TWA_RESUME", "true")
+open(_p, "w").write(_c)
+print("supercall.c 4.9 patched")
 PY
 grep -q '#define KSU_SPOLICY_4_9' drivers/kernelsu/selinux/rules.c || echo "[+] sepolicy 4.9 rewrite installed"
 
