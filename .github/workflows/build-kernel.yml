@@ -218,6 +218,7 @@ jobs:
       - name: Build Process
         uses: ./.github/workflows/build-process
       - name: Inject DTB fstab (fix init mount of logical partitions)
+        if: env.VARIANT != 'dynamic'
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE/device_kernel/out/arch/${{ env.KERNEL_ARCH }}/boot
