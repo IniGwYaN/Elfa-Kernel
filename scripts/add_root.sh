@@ -840,6 +840,12 @@ _c = _c.replace("ksys_close(", "sys_close(")
 _c = _c.replace("ksys_unshare(", "sys_unshare(")
 open(_p, "w").write(_c)
 print("su_mount_ns.c ksys->sys fixed")
+# 3j) util.h: ksu_close_fd -> sys_close for 4.9 (ksys_close no prototype)
+_p = os.path.join(D, "include/util.h")
+_c = open(_p).read()
+_c = _c.replace("#define ksu_close_fd ksys_close", "#define ksu_close_fd sys_close")
+open(_p, "w").write(_c)
+print("util.h ksu_close_fd->sys_close fixed")
 MAP = {
   "<linux/compiler_types.h>": "<linux/compiler.h>",
   "<linux/pgtable.h>": "<asm/pgtable.h>",
