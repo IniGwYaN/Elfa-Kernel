@@ -724,47 +724,10 @@ static const struct dentry_operations ksu_file_wrapper_d_ops = { .d_dname = ksu_
 
 static struct vfsmount *anon_inode_mnt __read_mostly;
 
-static struct inode *ksu_anon_inode_make_secure_inode(const char *name, const struct inode *context_inode)
-{
-    struct inode *inode;
-    if (unlikely(!anon_inode_mnt)) {
-        return ERR_PTR(-ENODEV);
-    }
-    inode = alloc_anon_inode(anon_inode_mnt->mnt_sb);
-    if (IS_ERR(inode))
-        return inode;
-    inode->i_flags &= ~S_PRIVATE;
-    return inode;
-}
-
 static struct file *ksu_anon_inode_create_getfile_compat(const char *name, const struct file_operations *fops,
                                                          void *priv, int flags, const struct inode *context_inode)
 {
-    struct inode *inode;
-    struct file *file;
-
-    if (fops->owner && !try_module_get(fops->owner))
-        return ERR_PTR(-ENOENT);
-
-    inode = ksu_anon_inode_make_secure_inode(name, context_inode);
-    if (IS_ERR(inode)) {
-        file = ERR_CAST(inode);
-        goto err;
-    }
-
-    file = alloc_file_pseudo(inode, anon_inode_mnt, name, flags & (O_ACCMODE | O_NONBLOCK), fops);
-    if (IS_ERR(file))
-        goto err_iput;
-
-    file->f_mapping = inode->i_mapping;
-    file->private_data = priv;
-    return file;
-
-err_iput:
-    iput(inode);
-err:
-    module_put(fops->owner);
-    return file;
+    return anon_inode_getfile(name, fops, priv, flags);
 }
 
 int ksu_install_file_wrapper(int fd)
@@ -797,10 +760,6 @@ int ksu_install_file_wrapper(int fd)
 
     struct inode *wrapper_inode = file_inode(wrapper_file);
     wrapper_inode->i_mode = file_inode(orig_file)->i_mode;
-    struct inode_security_struct *wrapper_sec = selinux_inode(wrapper_inode);
-    if (wrapper_sec) {
-        wrapper_sec->sid = ksu_file_sid;
-    }
     wrapper_inode->i_fop = &ksu_file_wrapper_inode_fops;
 
     struct path *orig_path = kmalloc(sizeof(struct path), GFP_KERNEL);
