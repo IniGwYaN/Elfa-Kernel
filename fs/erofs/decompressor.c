@@ -9,27 +9,30 @@
 
 /* 4.9 kernel exposes only lz4_decompress[*_unknownoutputsize](); upstream
  * EROFS calls the liblz4-style LZ4_decompress_safe*() names. */
+static inline int __erofs_lz4_safe(const char *src, char *dst,
+				   int src_len, int dst_len)
+{
+	size_t consumed = src_len;
+
+	/* 4.9's lz4_decompress() stops at the exact output size and tolerates
+	 * trailing zero padding; *_unknownoutputsize() chokes on it. */
+	if (lz4_decompress((const unsigned char *)src, &consumed,
+			   (unsigned char *)dst, dst_len))
+		return -1;
+	return dst_len;
+}
+
 static inline int LZ4_decompress_safe(const char *src, char *dst,
 				      int src_len, int dst_len)
 {
-	size_t dstlen = dst_len;
-
-	if (lz4_decompress_unknownoutputsize((const unsigned char *)src, src_len,
-					     (unsigned char *)dst, &dstlen))
-		return -1;
-	return (int)dstlen;
+	return __erofs_lz4_safe(src, dst, src_len, dst_len);
 }
 
 static inline int LZ4_decompress_safe_partial(const char *src, char *dst,
 					      int src_len, int target,
 					      int max_dst_len)
 {
-	size_t dstlen = min(target, max_dst_len);
-
-	if (lz4_decompress_unknownoutputsize((const unsigned char *)src, src_len,
-					     (unsigned char *)dst, &dstlen))
-		return -1;
-	return (int)dstlen;
+	return __erofs_lz4_safe(src, dst, src_len, min(target, max_dst_len));
 }
 
 
