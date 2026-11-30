@@ -35,6 +35,15 @@ def g1(s):
 for p in ["core/init.c","feature/sucompat.c","runtime/ksud_integration.c"]:
     patch(p,g1)
 # 2) MODULE_IMPORT_NS fallback (4.9 lacks it)
+# 3) linux/compiler_types.h does not exist pre-5.x; 4.9 keeps it in compiler.h
+for root,_,fs in os.walk(D):
+    for f in fs:
+        if f.endswith((".c",".h")):
+            fp=os.path.join(root,f)
+            s=open(fp).read()
+            if "#include <linux/compiler_types.h>" in s:
+                open(fp,"w").write(s.replace("#include <linux/compiler_types.h>","#include <linux/compiler.h>"))
+                print("compiler_types.h swap:", os.path.relpath(fp,D))
 def g2(s):
     return s.replace("""#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
 MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
