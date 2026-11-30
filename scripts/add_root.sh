@@ -1064,6 +1064,1347 @@ MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
 patch("core/init.c",g2)
 PY
 rm -f drivers/kernelsu/setup.sh
+# ---------- 3o) sepolicy.c / rules.c: rewrite for 4.9 (flex_array + global policydb) ----------
+python3 - <<'PY'
+import os
+D="drivers/kernelsu"
+SEPOLICY_49 = r'''#include "ss/avtab.h"
+#include "ss/constraint.h"
+#include "ss/ebitmap.h"
+#include "ss/hashtab.h"
+#include "ss/policydb.h"
+#include "ss/services.h"
+#include <linux/flex_array.h>
+#include <linux/gfp.h>
+#include <linux/printk.h>
+#include <linux/slab.h>
+#include <linux/string.h>
+#include <linux/version.h>
+#include <linux/vmalloc.h>
+
+#include "sepolicy.h"
+#include "klog.h" // IWYU pragma: keep
+#include "ss/symtab.h"
+
+#define KSU_SUPPORT_ADD_TYPE
+
+//////////////////////////////////////////////////////
+// Declaration
+//////////////////////////////////////////////////////
+
+static struct avtab_node *get_avtab_node(struct policydb *db, struct avtab_key *key,
+                                         struct avtab_extended_perms *xperms);
+
+static bool is_redundant_avtab_node(struct avtab_node *node);
+
+static bool remove_avtab_node(struct policydb *db, struct avtab_node *node);
+
+static bool add_rule(struct policydb *db, const char *s, const char *t, const char *c, const char *p, int effect,
+                     bool invert);
+
+static bool add_rule_raw(struct policydb *db, struct type_datum *src, struct type_datum *tgt, struct class_datum *cls,
+                         struct perm_datum *perm, int effect, bool invert);
+
+static void add_xperm_rule_raw(struct policydb *db, struct type_datum *src, struct type_datum *tgt,
+                               struct class_datum *cls, uint16_t low, uint16_t high, int effect, bool invert);
+static bool add_xperm_rule(struct policydb *db, const char *s, const char *t, const char *c, const char *range,
+                           int effect, bool invert);
+
+static bool add_type_rule(struct policydb *db, const char *s, const char *t, const char *c, const char *d, int effect);
+
+static bool add_filename_trans(struct policydb *db, const char *s, const char *t, const char *c, const char *d,
+                               const char *o);
+
+static bool add_genfscon(struct policydb *db, const char *fs_name, const char *path, const char *context);
+
+static bool add_type(struct policydb *db, const char *type_name, bool attr);
+
+static bool set_type_state(struct policydb *db, const char *type_name, bool permissive);
+
+static void add_typeattribute_raw(struct policydb *db, struct type_datum *type, struct type_datum *attr);
+
+static bool add_typeattribute(struct policydb *db, const char *type, const char *attr);
+
+//////////////////////////////////////////////////////
+// Implementation
+//////////////////////////////////////////////////////
+
+// Invert is adding rules for auditdeny; in other cases, invert is removing
+// rules
+#define strip_av(effect, invert) ((effect == AVTAB_AUDITDENY) == !invert)
+
+#define ksu_hash_for_each(node_ptr, n_slot, cur)                                                                       \
+    int i;                                                                                                             \
+    for (i = 0; i < n_slot; ++i)                                                                                       \
+        for (cur = node_ptr[i]; cur; cur = cur->next)
+
+#define ksu_hashtab_for_each(htab, cur) ksu_hash_for_each(htab->htable, htab->size, cur)
+
+#define symtab_search(s, name) hashtab_search((s)->table, name)
+#define symtab_insert(s, name, datum) hashtab_insert((s)->table, name, datum)
+
+#define avtab_for_each(avtab, cur) ksu_hash_for_each(avtab.htable, avtab.nslot, cur);
+
+static struct avtab_node *get_avtab_node(struct policydb *db, struct avtab_key *key,
+                                         struct avtab_extended_perms *xperms)
+{
+    struct avtab_node *node;
+
+    /* AVTAB_XPERMS entries are not necessarily unique */
+    if (key->specified & AVTAB_XPERMS) {
+        bool match = false;
+        node = avtab_search_node(&db->te_avtab, key);
+        while (node) {
+            if ((node->datum.u.xperms->specified == xperms->specified) &&
+                (node->datum.u.xperms->driver == xperms->driver)) {
+                match = true;
+                break;
+            }
+            node = avtab_search_node_next(node, key->specified);
+        }
+        if (!match)
+            node = NULL;
+    } else {
+        node = avtab_search_node(&db->te_avtab, key);
+    }
+
+    if (!node) {
+        struct avtab_datum avdatum = {};
+        /*
+     * AUDITDENY, aka DONTAUDIT, are &= assigned, versus |= for
+     * others. Initialize the data accordingly.
+     */
+        if (key->specified & AVTAB_XPERMS) {
+            avdatum.u.xperms = xperms;
+        } else {
+            avdatum.u.data = key->specified == AVTAB_AUDITDENY ? ~0U : 0U;
+        }
+        /* this is used to get the node - insertion is actually unique */
+        node = avtab_insert_nonunique(&db->te_avtab, key, &avdatum);
+        if (!node)
+            return NULL;
+
+        int grow_size = sizeof(struct avtab_key);
+        grow_size += sizeof(struct avtab_datum);
+        if (key->specified & AVTAB_XPERMS) {
+            grow_size += sizeof(u8);
+            grow_size += sizeof(u8);
+            grow_size += sizeof(u32) * ARRAY_SIZE(avdatum.u.xperms->perms.p);
+        }
+        db->len += grow_size;
+    }
+
+    return node;
+}
+
+static bool is_redundant_avtab_node(struct avtab_node *node)
+{
+    if (node->key.specified & AVTAB_XPERMS)
+        return node->datum.u.xperms == NULL;
+    if (!(node->key.specified & AVTAB_AV))
+        return false;
+    if (node->key.specified & AVTAB_AUDITDENY)
+        return node->datum.u.data == ~0U;
+    return node->datum.u.data == 0U;
+}
+
+static bool remove_avtab_node(struct policydb *db, struct avtab_node *node)
+{
+    int i;
+    int ret;
+    int shrink_size = sizeof(struct avtab_key) + sizeof(struct avtab_datum);
+    struct avtab removed = {};
+    struct avtab_node *n;
+    struct avtab_node *prev;
+
+    ret = avtab_alloc(&removed, 1);
+    if (ret < 0)
+        return false;
+
+    for (i = 0; i < db->te_avtab.nslot; i++) {
+        prev = NULL;
+        for (n = db->te_avtab.htable[i]; n; prev = n, n = n->next) {
+            if (n != node)
+                continue;
+
+            if (prev)
+                prev->next = n->next;
+            else
+                db->te_avtab.htable[i] = n->next;
+
+            if (db->te_avtab.nel > 0)
+                db->te_avtab.nel--;
+
+            if ((n->key.specified & AVTAB_XPERMS) && n->datum.u.xperms) {
+                shrink_size += sizeof(u8) + sizeof(u8) + sizeof(u32) * ARRAY_SIZE(n->datum.u.xperms->perms.p);
+            }
+            n->next = NULL;
+            removed.htable[0] = n;
+            removed.nel = 1;
+            avtab_destroy(&removed);
+            if (db->len >= shrink_size)
+                db->len -= shrink_size;
+            return true;
+        }
+    }
+
+    avtab_destroy(&removed);
+    return false;
+}
+
+static bool add_rule(struct policydb *db, const char *s, const char *t, const char *c, const char *p, int effect,
+                     bool invert)
+{
+    struct type_datum *src = NULL, *tgt = NULL;
+    struct class_datum *cls = NULL;
+    struct perm_datum *perm = NULL;
+
+    if (s) {
+        src = symtab_search(&db->p_types, s);
+        if (src == NULL) {
+            pr_info("source type %s does not exist\n", s);
+            return false;
+        }
+    }
+
+    if (t) {
+        tgt = symtab_search(&db->p_types, t);
+        if (tgt == NULL) {
+            pr_info("target type %s does not exist\n", t);
+            return false;
+        }
+    }
+
+    if (c) {
+        cls = symtab_search(&db->p_classes, c);
+        if (cls == NULL) {
+            pr_info("class %s does not exist\n", c);
+            return false;
+        }
+    }
+
+    if (p) {
+        if (c == NULL) {
+            pr_info("No class is specified, cannot add perm [%s] \n", p);
+            return false;
+        }
+
+        perm = symtab_search(&cls->permissions, p);
+        if (perm == NULL && cls->comdatum != NULL) {
+            perm = symtab_search(&cls->comdatum->permissions, p);
+        }
+        if (perm == NULL) {
+            pr_info("perm %s does not exist in class %s\n", p, c);
+            return false;
+        }
+    }
+    return add_rule_raw(db, src, tgt, cls, perm, effect, invert);
+}
+
+static bool add_rule_raw(struct policydb *db, struct type_datum *src, struct type_datum *tgt, struct class_datum *cls,
+                         struct perm_datum *perm, int effect, bool invert)
+{
+    bool success = true;
+
+    if (src == NULL) {
+        struct hashtab_node *node;
+        if (strip_av(effect, invert)) {
+            ksu_hashtab_for_each(db->p_types.table, node)
+            {
+                success &= add_rule_raw(db, (struct type_datum *)node->datum, tgt, cls, perm, effect, invert);
+            };
+        } else {
+            ksu_hashtab_for_each(db->p_types.table, node)
+            {
+                struct type_datum *type = (struct type_datum *)(node->datum);
+                if (type->attribute) {
+                    success &= add_rule_raw(db, type, tgt, cls, perm, effect, invert);
+                }
+            };
+        }
+    } else if (tgt == NULL) {
+        struct hashtab_node *node;
+        if (strip_av(effect, invert)) {
+            ksu_hashtab_for_each(db->p_types.table, node)
+            {
+                success &= add_rule_raw(db, src, (struct type_datum *)node->datum, cls, perm, effect, invert);
+            };
+        } else {
+            ksu_hashtab_for_each(db->p_types.table, node)
+            {
+                struct type_datum *type = (struct type_datum *)(node->datum);
+                if (type->attribute) {
+                    success &= add_rule_raw(db, src, type, cls, perm, effect, invert);
+                }
+            };
+        }
+    } else if (cls == NULL) {
+        struct hashtab_node *node;
+        ksu_hashtab_for_each(db->p_classes.table, node)
+        {
+            success &= add_rule_raw(db, src, tgt, (struct class_datum *)node->datum, perm, effect, invert);
+        }
+    } else {
+        struct avtab_key key;
+        struct avtab_node *node;
+
+        key.source_type = src->value;
+        key.target_type = tgt->value;
+        key.target_class = cls->value;
+        key.specified = effect;
+
+        if (invert && effect != AVTAB_AUDITDENY) {
+            node = avtab_search_node(&db->te_avtab, &key);
+            if (!node)
+                return true;
+        } else {
+            node = get_avtab_node(db, &key, NULL);
+            if (!node)
+                return false;
+        }
+
+        if (invert) {
+            if (perm)
+                node->datum.u.data &= ~(1U << (perm->value - 1));
+            else
+                node->datum.u.data = 0U;
+        } else {
+            if (perm)
+                node->datum.u.data |= 1U << (perm->value - 1);
+            else
+                node->datum.u.data = ~0U;
+        }
+        if (is_redundant_avtab_node(node))
+            return remove_avtab_node(db, node);
+    }
+
+    return success;
+}
+
+#define ioctl_driver(x) (x >> 8 & 0xFF)
+#define ioctl_func(x) (x & 0xFF)
+
+#define xperm_test(x, p) (1 & (p[x >> 5] >> (x & 0x1f)))
+#define xperm_set(x, p) (p[x >> 5] |= (1 << (x & 0x1f)))
+#define xperm_clear(x, p) (p[x >> 5] &= ~(1 << (x & 0x1f)))
+
+static void add_xperm_rule_raw(struct policydb *db, struct type_datum *src, struct type_datum *tgt,
+                               struct class_datum *cls, uint16_t low, uint16_t high, int effect, bool invert)
+{
+    if (src == NULL) {
+        struct hashtab_node *node;
+        ksu_hashtab_for_each(db->p_types.table, node)
+        {
+            struct type_datum *type = (struct type_datum *)(node->datum);
+            if (type->attribute) {
+                add_xperm_rule_raw(db, type, tgt, cls, low, high, effect, invert);
+            }
+        };
+    } else if (tgt == NULL) {
+        struct hashtab_node *node;
+        ksu_hashtab_for_each(db->p_types.table, node)
+        {
+            struct type_datum *type = (struct type_datum *)(node->datum);
+            if (type->attribute) {
+                add_xperm_rule_raw(db, src, type, cls, low, high, effect, invert);
+            }
+        };
+    } else if (cls == NULL) {
+        struct hashtab_node *node;
+        ksu_hashtab_for_each(db->p_classes.table, node)
+        {
+            add_xperm_rule_raw(db, src, tgt, (struct class_datum *)(node->datum), low, high, effect, invert);
+        };
+    } else {
+        struct avtab_key key;
+        key.source_type = src->value;
+        key.target_type = tgt->value;
+        key.target_class = cls->value;
+        key.specified = effect;
+
+        struct avtab_datum *datum;
+        struct avtab_node *node;
+        struct avtab_extended_perms xperms;
+
+        memset(&xperms, 0, sizeof(xperms));
+        if (ioctl_driver(low) != ioctl_driver(high)) {
+            xperms.specified = AVTAB_XPERMS_IOCTLDRIVER;
+            xperms.driver = 0;
+        } else {
+            xperms.specified = AVTAB_XPERMS_IOCTLFUNCTION;
+            xperms.driver = ioctl_driver(low);
+        }
+        int i;
+        if (xperms.specified == AVTAB_XPERMS_IOCTLDRIVER) {
+            for (i = ioctl_driver(low); i <= ioctl_driver(high); ++i) {
+                if (invert)
+                    xperm_clear(i, xperms.perms.p);
+                else
+                    xperm_set(i, xperms.perms.p);
+            }
+        } else {
+            for (i = ioctl_func(low); i <= ioctl_func(high); ++i) {
+                if (invert)
+                    xperm_clear(i, xperms.perms.p);
+                else
+                    xperm_set(i, xperms.perms.p);
+            }
+        }
+
+        node = get_avtab_node(db, &key, &xperms);
+        if (!node) {
+            pr_warn("add_xperm_rule_raw cannot found node!\n");
+            return;
+        }
+        datum = &node->datum;
+
+        if (datum->u.xperms == NULL) {
+            datum->u.xperms = (struct avtab_extended_perms *)(kzalloc(sizeof(xperms), GFP_KERNEL));
+            if (!datum->u.xperms) {
+                pr_err("alloc xperms failed\n");
+                return;
+            }
+            memcpy(datum->u.xperms, &xperms, sizeof(xperms));
+        }
+    }
+}
+
+static bool add_xperm_rule(struct policydb *db, const char *s, const char *t, const char *c, const char *range,
+                           int effect, bool invert)
+{
+    struct type_datum *src = NULL, *tgt = NULL;
+    struct class_datum *cls = NULL;
+
+    if (s) {
+        src = symtab_search(&db->p_types, s);
+        if (src == NULL) {
+            pr_info("source type %s does not exist\n", s);
+            return false;
+        }
+    }
+
+    if (t) {
+        tgt = symtab_search(&db->p_types, t);
+        if (tgt == NULL) {
+            pr_info("target type %s does not exist\n", t);
+            return false;
+        }
+    }
+
+    if (c) {
+        cls = symtab_search(&db->p_classes, c);
+        if (cls == NULL) {
+            pr_info("class %s does not exist\n", c);
+            return false;
+        }
+    }
+
+    u16 low, high;
+
+    if (range) {
+        if (strchr(range, '-')) {
+            sscanf(range, "%hx-%hx", &low, &high);
+        } else {
+            sscanf(range, "%hx", &low);
+            high = low;
+        }
+    } else {
+        low = 0;
+        high = 0xFFFF;
+    }
+
+    add_xperm_rule_raw(db, src, tgt, cls, low, high, effect, invert);
+    return true;
+}
+
+static bool add_type_rule(struct policydb *db, const char *s, const char *t, const char *c, const char *d, int effect)
+{
+    struct type_datum *src, *tgt, *def;
+    struct class_datum *cls;
+
+    src = symtab_search(&db->p_types, s);
+    if (src == NULL) {
+        pr_info("source type %s does not exist\n", s);
+        return false;
+    }
+    tgt = symtab_search(&db->p_types, t);
+    if (tgt == NULL) {
+        pr_info("target type %s does not exist\n", t);
+        return false;
+    }
+    cls = symtab_search(&db->p_classes, c);
+    if (cls == NULL) {
+        pr_info("class %s does not exist\n", c);
+        return false;
+    }
+    def = symtab_search(&db->p_types, d);
+    if (def == NULL) {
+        pr_info("default type %s does not exist\n", d);
+        return false;
+    }
+
+    struct avtab_key key;
+    key.source_type = src->value;
+    key.target_type = tgt->value;
+    key.target_class = cls->value;
+    key.specified = effect;
+
+    struct avtab_node *node = get_avtab_node(db, &key, NULL);
+    if (!node)
+        return false;
+    node->datum.u.data = def->value;
+
+    return true;
+}
+
+// 4.9: each filename_trans entry is keyed by (stype, ttype, tclass, name) and
+// carries a single otype. No stypes ebitmap, no compat_filename_trans_count.
+static bool add_filename_trans(struct policydb *db, const char *s, const char *t, const char *c, const char *d,
+                               const char *o)
+{
+    struct type_datum *src, *tgt, *def;
+    struct class_datum *cls;
+    int rc;
+
+    src = symtab_search(&db->p_types, s);
+    if (src == NULL) {
+        pr_warn("source type %s does not exist\n", s);
+        return false;
+    }
+    tgt = symtab_search(&db->p_types, t);
+    if (tgt == NULL) {
+        pr_warn("target type %s does not exist\n", t);
+        return false;
+    }
+    cls = symtab_search(&db->p_classes, c);
+    if (cls == NULL) {
+        pr_warn("class %s does not exist\n", c);
+        return false;
+    }
+    def = symtab_search(&db->p_types, d);
+    if (def == NULL) {
+        pr_warn("default type %s does not exist\n", d);
+        return false;
+    }
+
+    struct filename_trans key;
+    key.stype = src->value;
+    key.ttype = tgt->value;
+    key.tclass = cls->value;
+    key.name = (char *)o;
+
+    struct filename_trans_datum *trans = hashtab_search(db->filename_trans, &key);
+    if (trans) {
+        // Duplicate, overwrite existing data and return
+        trans->otype = def->value;
+        return true;
+    }
+
+    struct filename_trans *new_key = kzalloc(sizeof(*new_key), GFP_KERNEL);
+    if (!new_key) {
+        pr_err("add_filename_trans: alloc filename_trans_key failed\n");
+        return false;
+    }
+    struct filename_trans_datum *new_trans = kzalloc(sizeof(*new_trans), GFP_KERNEL);
+    if (!new_trans) {
+        pr_err("add_filename_trans: alloc filename_trans_datum failed\n");
+        kfree(new_key);
+        return false;
+    }
+    *new_key = key;
+    new_key->name = kstrdup(key.name, GFP_KERNEL);
+    if (!new_key->name) {
+        pr_err("add_filename_trans: kstrdup name failed\n");
+        kfree(new_key);
+        kfree(new_trans);
+        return false;
+    }
+    new_trans->otype = def->value;
+    rc = hashtab_insert(db->filename_trans, new_key, new_trans);
+    if (rc) {
+        pr_err("add_filename_trans: hashtab_insert failed: %d\n", rc);
+        kfree(new_key->name);
+        kfree(new_key);
+        kfree(new_trans);
+        return false;
+    }
+    return true;
+}
+
+static bool add_genfscon(struct policydb *db, const char *fs_name, const char *path, const char *context)
+{
+    return false;
+}
+
+// 4.9: sym_val_to_name / type_val_to_struct_array / type_attr_map_array are
+// struct flex_array*. Grow them by copying into a freshly allocated, larger
+// flex array (flex_array cannot be resized in place).
+static struct flex_array *ksu_flex_grow(struct flex_array *old, int elem_size, unsigned int old_nr,
+                                        unsigned int new_nr, gfp_t flags)
+{
+    struct flex_array *fa = flex_array_alloc(elem_size, new_nr, flags);
+    void *zero;
+    int i;
+
+    if (!fa)
+        return NULL;
+
+    if (flex_array_prealloc(fa, 0, new_nr, flags))
+        goto out_free;
+
+    zero = kzalloc(elem_size, flags);
+    if (!zero)
+        goto out_free;
+
+    for (i = 0; i < old_nr; i++) {
+        void *src = flex_array_get(old, i);
+        if (flex_array_put(fa, i, src ? src : zero, flags))
+            goto out_free_zero;
+    }
+    kfree(zero);
+    return fa;
+
+out_free_zero:
+    kfree(zero);
+out_free:
+    flex_array_free(fa);
+    return NULL;
+}
+
+static bool add_type(struct policydb *db, const char *type_name, bool attr)
+{
+    struct type_datum *type = symtab_search(&db->p_types, type_name);
+    if (type) {
+        pr_warn("Type %s already exists\n", type_name);
+        return true;
+    }
+
+    u32 value = ++db->p_types.nprim;
+    type = (struct type_datum *)kzalloc(sizeof(struct type_datum), GFP_KERNEL);
+    if (!type) {
+        pr_err("add_type: alloc type_datum failed.\n");
+        return false;
+    }
+
+    type->primary = 1;
+    type->value = value;
+    type->attribute = attr;
+
+    char *key = kstrdup(type_name, GFP_KERNEL);
+    if (!key) {
+        pr_err("add_type: alloc key failed.\n");
+        return false;
+    }
+
+    if (symtab_insert(&db->p_types, key, type)) {
+        pr_err("add_type: insert symtab failed.\n");
+        return false;
+    }
+
+    struct flex_array *new_type_attr_map_array = ksu_flex_grow(
+        db->type_attr_map_array, sizeof(struct ebitmap), value - 1, value, GFP_KERNEL);
+    struct flex_array *new_type_val_to_struct = ksu_flex_grow(
+        db->type_val_to_struct_array, sizeof(struct type_datum *), value - 1, value, GFP_KERNEL);
+    struct flex_array *new_val_to_name_types = ksu_flex_grow(
+        db->sym_val_to_name[SYM_TYPES], sizeof(char *), value - 1, value, GFP_KERNEL);
+
+    if (!new_type_attr_map_array || !new_type_val_to_struct || !new_val_to_name_types) {
+        pr_err("add_type: grow flex_array failed\n");
+        if (new_type_attr_map_array)
+            flex_array_free(new_type_attr_map_array);
+        if (new_type_val_to_struct)
+            flex_array_free(new_type_val_to_struct);
+        if (new_val_to_name_types)
+            flex_array_free(new_val_to_name_types);
+        return false;
+    }
+
+    flex_array_free(db->type_attr_map_array);
+    db->type_attr_map_array = new_type_attr_map_array;
+    struct ebitmap *e = flex_array_get(db->type_attr_map_array, value - 1);
+    ebitmap_init(e);
+    ebitmap_set_bit(e, value - 1, 1);
+
+    flex_array_free(db->type_val_to_struct_array);
+    db->type_val_to_struct_array = new_type_val_to_struct;
+    flex_array_put(db->type_val_to_struct_array, value - 1, &type, GFP_KERNEL);
+
+    flex_array_free(db->sym_val_to_name[SYM_TYPES]);
+    db->sym_val_to_name[SYM_TYPES] = new_val_to_name_types;
+    flex_array_put(db->sym_val_to_name[SYM_TYPES], value - 1, &key, GFP_KERNEL);
+
+    int i;
+    for (i = 0; i < db->p_roles.nprim; ++i) {
+        ebitmap_set_bit(&db->role_val_to_struct[i]->types, value - 1, 1);
+    }
+
+    return true;
+}
+
+static bool set_type_state(struct policydb *db, const char *type_name, bool permissive)
+{
+    struct type_datum *type;
+    if (type_name == NULL) {
+        struct hashtab_node *node;
+        ksu_hashtab_for_each(db->p_types.table, node)
+        {
+            type = (struct type_datum *)(node->datum);
+            if (ebitmap_set_bit(&db->permissive_map, type->value, permissive))
+                pr_info("Could not set bit in permissive map\n");
+        };
+    } else {
+        type = (struct type_datum *)symtab_search(&db->p_types, type_name);
+        if (type == NULL) {
+            pr_info("type %s does not exist\n", type_name);
+            return false;
+        }
+        if (ebitmap_set_bit(&db->permissive_map, type->value, permissive)) {
+            pr_info("Could not set bit in permissive map\n");
+            return false;
+        }
+    }
+    return true;
+}
+
+static void add_typeattribute_raw(struct policydb *db, struct type_datum *type, struct type_datum *attr)
+{
+    struct ebitmap *sattr = flex_array_get(db->type_attr_map_array, type->value - 1);
+    ebitmap_set_bit(sattr, attr->value - 1, 1);
+
+    struct hashtab_node *node;
+    struct constraint_node *n;
+    struct constraint_expr *e;
+    ksu_hashtab_for_each(db->p_classes.table, node)
+    {
+        struct class_datum *cls = (struct class_datum *)(node->datum);
+        for (n = cls->constraints; n; n = n->next) {
+            for (e = n->expr; e; e = e->next) {
+                if (e->expr_type == CEXPR_NAMES && ebitmap_get_bit(&e->type_names->types, attr->value - 1)) {
+                    ebitmap_set_bit(&e->names, type->value - 1, 1);
+                }
+            }
+        }
+    };
+}
+
+static bool add_typeattribute(struct policydb *db, const char *type, const char *attr)
+{
+    struct type_datum *type_d = symtab_search(&db->p_types, type);
+    if (type_d == NULL) {
+        pr_info("type %s does not exist\n", type);
+        return false;
+    } else if (type_d->attribute) {
+        pr_info("type %s is an attribute\n", attr);
+        return false;
+    }
+
+    struct type_datum *attr_d = symtab_search(&db->p_types, attr);
+    if (attr_d == NULL) {
+        pr_info("attribute %s does not exist\n", type);
+        return false;
+    } else if (!attr_d->attribute) {
+        pr_info("type %s is not an attribute \n", attr);
+        return false;
+    }
+
+    add_typeattribute_raw(db, type_d, attr_d);
+    return true;
+}
+
+//////////////////////////////////////////////////////////////////////////
+
+// Operation on types
+bool ksu_type(struct policydb *db, const char *name, const char *attr)
+{
+    return add_type(db, name, false) && add_typeattribute(db, name, attr);
+}
+
+bool ksu_attribute(struct policydb *db, const char *name)
+{
+    return add_type(db, name, true);
+}
+
+bool ksu_permissive(struct policydb *db, const char *type)
+{
+    return set_type_state(db, type, true);
+}
+
+bool ksu_enforce(struct policydb *db, const char *type)
+{
+    return set_type_state(db, type, false);
+}
+
+bool ksu_typeattribute(struct policydb *db, const char *type, const char *attr)
+{
+    return add_typeattribute(db, type, attr);
+}
+
+bool ksu_exists(struct policydb *db, const char *type)
+{
+    return symtab_search(&db->p_types, type) != NULL;
+}
+
+// Access vector rules
+bool ksu_allow(struct policydb *db, const char *src, const char *tgt, const char *cls, const char *perm)
+{
+    return add_rule(db, src, tgt, cls, perm, AVTAB_ALLOWED, false);
+}
+
+bool ksu_deny(struct policydb *db, const char *src, const char *tgt, const char *cls, const char *perm)
+{
+    return add_rule(db, src, tgt, cls, perm, AVTAB_ALLOWED, true);
+}
+
+bool ksu_auditallow(struct policydb *db, const char *src, const char *tgt, const char *cls, const char *perm)
+{
+    return add_rule(db, src, tgt, cls, perm, AVTAB_AUDITALLOW, false);
+}
+bool ksu_dontaudit(struct policydb *db, const char *src, const char *tgt, const char *cls, const char *perm)
+{
+    return add_rule(db, src, tgt, cls, perm, AVTAB_AUDITDENY, true);
+}
+
+// Extended permissions access vector rules
+bool ksu_allowxperm(struct policydb *db, const char *src, const char *tgt, const char *cls, const char *range)
+{
+    return add_xperm_rule(db, src, tgt, cls, range, AVTAB_XPERMS_ALLOWED, false);
+}
+
+bool ksu_auditallowxperm(struct policydb *db, const char *src, const char *tgt, const char *cls, const char *range)
+{
+    return add_xperm_rule(db, src, tgt, cls, range, AVTAB_XPERMS_AUDITALLOW, false);
+}
+
+bool ksu_dontauditxperm(struct policydb *db, const char *src, const char *tgt, const char *cls, const char *range)
+{
+    return add_xperm_rule(db, src, tgt, cls, range, AVTAB_XPERMS_DONTAUDIT, false);
+}
+
+// Type rules
+bool ksu_type_transition(struct policydb *db, const char *src, const char *tgt, const char *cls, const char *def,
+                         const char *obj)
+{
+    if (obj) {
+        return add_filename_trans(db, src, tgt, cls, def, obj);
+    } else {
+        return add_type_rule(db, src, tgt, cls, def, AVTAB_TRANSITION);
+    }
+}
+
+bool ksu_type_change(struct policydb *db, const char *src, const char *tgt, const char *cls, const char *def)
+{
+    return add_type_rule(db, src, tgt, cls, def, AVTAB_CHANGE);
+}
+
+bool ksu_type_member(struct policydb *db, const char *src, const char *tgt, const char *cls, const char *def)
+{
+    return add_type_rule(db, src, tgt, cls, def, AVTAB_MEMBER);
+}
+
+// File system labeling
+bool ksu_genfscon(struct policydb *db, const char *fs_name, const char *path, const char *ctx)
+{
+    return add_genfscon(db, fs_name, path, ctx);
+}
+'''
+RULES_49 = r'''#include "security.h"
+#include <linux/uaccess.h>
+#include <linux/types.h>
+#include <linux/version.h>
+#include <linux/slab.h>
+#include <linux/string.h>
+#include <linux/mutex.h>
+#include <linux/printk.h>
+#include <linux/vmalloc.h>
+
+#include "uapi/selinux.h"
+#include "klog.h" // IWYU pragma: keep
+#include "selinux.h"
+#include "sepolicy.h"
+#include "ss/services.h"
+#include "linux/lsm_audit.h" // IWYU pragma: keep
+#include "xfrm.h"
+
+// 4.9: policy is the global &policydb (services.h). No selinux_state, no
+// duplication/swap. Serialize our edits with a local mutex; the kernel's static
+// policy_rwlock in ss/services.c is intentionally left untouched.
+static DEFINE_MUTEX(ksu_sepolicy_mutex);
+
+#define SELINUX_POLICY_INSTEAD_SELINUX_SS
+
+#define ALL NULL
+
+extern int avc_ss_reset(u32 seqno);
+
+// reset avc cache table, otherwise the new rules will not take effect if already denied
+static void reset_avc_cache(void)
+{
+    avc_ss_reset(0);
+    selnl_notify_policyload(0);
+    selinux_status_update_policyload(0);
+    selinux_xfrm_notify_policyload();
+}
+
+void apply_kernelsu_rules(void)
+{
+    struct policydb *db = &policydb;
+
+    if (!getenforce()) {
+        pr_info("SELinux permissive or disabled, apply rules!\n");
+    }
+
+    mutex_lock(&ksu_sepolicy_mutex);
+
+    ksu_type(db, KERNEL_SU_DOMAIN, "domain");
+    ksu_permissive(db, KERNEL_SU_DOMAIN);
+    ksu_typeattribute(db, KERNEL_SU_DOMAIN, "mlstrustedsubject");
+    ksu_typeattribute(db, KERNEL_SU_DOMAIN, "netdomain");
+    ksu_typeattribute(db, KERNEL_SU_DOMAIN, "bluetoothdomain");
+
+    // Create unconstrained file type
+    ksu_type(db, KERNEL_SU_FILE, "file_type");
+    ksu_typeattribute(db, KERNEL_SU_FILE, "mlstrustedobject");
+    ksu_allow(db, "domain", KERNEL_SU_FILE, ALL, ALL);
+
+    // allow all!
+    ksu_allow(db, KERNEL_SU_DOMAIN, ALL, ALL, ALL);
+
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "read");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "write");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "connectto");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "getopt");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "getattr");
+
+    // allow us do any ioctl
+    if (db->policyvers >= POLICYDB_VERSION_XPERMS_IOCTL) {
+        ksu_allowxperm(db, KERNEL_SU_DOMAIN, ALL, "blk_file", ALL);
+        ksu_allowxperm(db, KERNEL_SU_DOMAIN, ALL, "fifo_file", ALL);
+        ksu_allowxperm(db, KERNEL_SU_DOMAIN, ALL, "chr_file", ALL);
+        ksu_allowxperm(db, KERNEL_SU_DOMAIN, ALL, "file", ALL);
+    }
+
+    // our ksud triggered by init
+    ksu_allow(db, "init", KERNEL_SU_DOMAIN, ALL, ALL);
+
+    // copied from Magisk rules
+    // suRights
+    ksu_allow(db, "servicemanager", KERNEL_SU_DOMAIN, "dir", "search");
+    ksu_allow(db, "servicemanager", KERNEL_SU_DOMAIN, "dir", "read");
+    ksu_allow(db, "servicemanager", KERNEL_SU_DOMAIN, "file", "open");
+    ksu_allow(db, "servicemanager", KERNEL_SU_DOMAIN, "file", "read");
+    ksu_allow(db, "servicemanager", KERNEL_SU_DOMAIN, "process", "getattr");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "process", "sigchld");
+
+    // allowLog
+    ksu_allow(db, "logd", KERNEL_SU_DOMAIN, "dir", "search");
+    ksu_allow(db, "logd", KERNEL_SU_DOMAIN, "file", "read");
+    ksu_allow(db, "logd", KERNEL_SU_DOMAIN, "file", "open");
+    ksu_allow(db, "logd", KERNEL_SU_DOMAIN, "file", "getattr");
+
+    // dumpsys, send fd
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "fd", "use");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "fifo_file", "write");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "fifo_file", "read");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "fifo_file", "open");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "fifo_file", "getattr");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "read");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "write");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "connectto");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "getopt");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "getattr");
+
+    // use memfd created by su domain
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "memfd_file", "execute");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "memfd_file", "getattr");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "memfd_file", "map");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "memfd_file", "read");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "memfd_file", "write");
+
+    // bootctl
+    ksu_allow(db, "hwservicemanager", KERNEL_SU_DOMAIN, "dir", "search");
+    ksu_allow(db, "hwservicemanager", KERNEL_SU_DOMAIN, "file", "read");
+    ksu_allow(db, "hwservicemanager", KERNEL_SU_DOMAIN, "file", "open");
+    ksu_allow(db, "hwservicemanager", KERNEL_SU_DOMAIN, "process", "getattr");
+
+    // Allow all binder transactions
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "binder", ALL);
+
+    // Allow system server kill su process
+    ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "getpgid");
+    ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "sigkill");
+
+    reset_avc_cache();
+
+#ifdef CONFIG_KSU_SUSFS
+    susfs_set_batch_sid();
+#endif
+
+    mutex_unlock(&ksu_sepolicy_mutex);
+}
+
+#define KSU_SEPOLICY_MAX_BATCH_SIZE (8U * 1024U * 1024U)
+#define KSU_SEPOLICY_MAX_ARGS 5
+
+struct sepol_data {
+    u32 cmd;
+    u32 subcmd;
+};
+
+struct sepol_batch_cursor {
+    const u8 *cur;
+    const u8 *end;
+};
+
+static size_t sepol_remaining(const struct sepol_batch_cursor *cursor)
+{
+    return (size_t)(cursor->end - cursor->cur);
+}
+
+static int sepol_read_cmd_header(struct sepol_batch_cursor *cursor, struct sepol_data *header)
+{
+    if (sepol_remaining(cursor) < sizeof(*header)) {
+        return -EINVAL;
+    }
+
+    memcpy(header, cursor->cur, sizeof(*header));
+    cursor->cur += sizeof(*header);
+
+    return 0;
+}
+
+static int sepol_read_string(struct sepol_batch_cursor *cursor, const char **out)
+{
+    u32 len;
+    const char *str;
+
+    if (sepol_remaining(cursor) < sizeof(len)) {
+        return -EINVAL;
+    }
+
+    memcpy(&len, cursor->cur, sizeof(len));
+    cursor->cur += sizeof(len);
+
+    if (len >= sepol_remaining(cursor)) {
+        return -EINVAL;
+    }
+
+    str = (const char *)cursor->cur;
+    if (memchr(str, '\0', len) != NULL || str[len] != '\0') {
+        return -EINVAL;
+    }
+
+    cursor->cur += len + 1;
+    if (len == 0) {
+        *out = ALL;
+        return 0;
+    }
+
+    *out = str;
+    return 0;
+}
+
+static int sepol_require_not_all(const char *value, const char *name)
+{
+    if (value != ALL) {
+        return 0;
+    }
+
+    pr_err("sepol: %s cannot be ALL.\n", name);
+    return -EINVAL;
+}
+
+static int sepol_expected_argc(u32 cmd)
+{
+    switch (cmd) {
+    case KSU_SEPOLICY_CMD_NORMAL_PERM:
+        return 4;
+    case KSU_SEPOLICY_CMD_XPERM:
+        return 5;
+    case KSU_SEPOLICY_CMD_TYPE_STATE:
+        return 1;
+    case KSU_SEPOLICY_CMD_TYPE:
+    case KSU_SEPOLICY_CMD_TYPE_ATTR:
+        return 2;
+    case KSU_SEPOLICY_CMD_ATTR:
+        return 1;
+    case KSU_SEPOLICY_CMD_TYPE_TRANSITION:
+        return 5;
+    case KSU_SEPOLICY_CMD_TYPE_CHANGE:
+        return 4;
+    case KSU_SEPOLICY_CMD_GENFSCON:
+        return 3;
+    default:
+        return -EINVAL;
+    }
+}
+
+static int apply_one_sepolicy_cmd(struct policydb *db, const struct sepol_data *header, const char **args)
+{
+    bool success = false;
+    int ret;
+
+    switch (header->cmd) {
+    case KSU_SEPOLICY_CMD_NORMAL_PERM:
+        if (header->subcmd == KSU_SEPOLICY_SUBCMD_NORMAL_PERM_ALLOW) {
+            success = ksu_allow(db, args[0], args[1], args[2], args[3]);
+        } else if (header->subcmd == KSU_SEPOLICY_SUBCMD_NORMAL_PERM_DENY) {
+            success = ksu_deny(db, args[0], args[1], args[2], args[3]);
+        } else if (header->subcmd == KSU_SEPOLICY_SUBCMD_NORMAL_PERM_AUDITALLOW) {
+            success = ksu_auditallow(db, args[0], args[1], args[2], args[3]);
+        } else if (header->subcmd == KSU_SEPOLICY_SUBCMD_NORMAL_PERM_DONTAUDIT) {
+            success = ksu_dontaudit(db, args[0], args[1], args[2], args[3]);
+        } else {
+            pr_err("sepol: unknown subcmd: %d\n", header->subcmd);
+        }
+        return success ? 0 : -EINVAL;
+
+    case KSU_SEPOLICY_CMD_XPERM:
+        ret = sepol_require_not_all(args[3], "operation");
+        if (ret < 0) {
+            return ret;
+        }
+        ret = sepol_require_not_all(args[4], "perm_set");
+        if (ret < 0) {
+            return ret;
+        }
+
+        if (header->subcmd == KSU_SEPOLICY_SUBCMD_XPERM_ALLOW) {
+            success = ksu_allowxperm(db, args[0], args[1], args[2], args[4]);
+        } else if (header->subcmd == KSU_SEPOLICY_SUBCMD_XPERM_AUDITALLOW) {
+            success = ksu_auditallowxperm(db, args[0], args[1], args[2], args[4]);
+        } else if (header->subcmd == KSU_SEPOLICY_SUBCMD_XPERM_DONTAUDIT) {
+            success = ksu_dontauditxperm(db, args[0], args[1], args[2], args[4]);
+        } else {
+            pr_err("sepol: unknown subcmd: %d\n", header->subcmd);
+        }
+        return success ? 0 : -EINVAL;
+
+    case KSU_SEPOLICY_CMD_TYPE_STATE:
+        ret = sepol_require_not_all(args[0], "type");
+        if (ret < 0) {
+            return ret;
+        }
+
+        if (header->subcmd == KSU_SEPOLICY_SUBCMD_TYPE_STATE_PERMISSIVE) {
+            success = ksu_permissive(db, args[0]);
+        } else if (header->subcmd == KSU_SEPOLICY_SUBCMD_TYPE_STATE_ENFORCE) {
+            success = ksu_enforce(db, args[0]);
+        } else {
+            pr_err("sepol: unknown subcmd: %d\n", header->subcmd);
+        }
+        return success ? 0 : -EINVAL;
+
+    case KSU_SEPOLICY_CMD_TYPE:
+    case KSU_SEPOLICY_CMD_TYPE_ATTR:
+        ret = sepol_require_not_all(args[0], "type");
+        if (ret < 0) {
+            return ret;
+        }
+        ret = sepol_require_not_all(args[1], "attribute");
+        if (ret < 0) {
+            return ret;
+        }
+
+        if (header->cmd == KSU_SEPOLICY_CMD_TYPE) {
+            success = ksu_type(db, args[0], args[1]);
+        } else {
+            success = ksu_typeattribute(db, args[0], args[1]);
+        }
+        if (!success) {
+            pr_err("sepol: %d failed.\n", header->cmd);
+            return -EINVAL;
+        }
+        return 0;
+
+    case KSU_SEPOLICY_CMD_ATTR:
+        ret = sepol_require_not_all(args[0], "attribute");
+        if (ret < 0) {
+            return ret;
+        }
+
+        if (!ksu_attribute(db, args[0])) {
+            pr_err("sepol: %d failed.\n", header->cmd);
+            return -EINVAL;
+        }
+        return 0;
+
+    case KSU_SEPOLICY_CMD_TYPE_TRANSITION: {
+        const char *object = ALL;
+
+        ret = sepol_require_not_all(args[0], "src");
+        if (ret < 0) {
+            return ret;
+        }
+        ret = sepol_require_not_all(args[1], "tgt");
+        if (ret < 0) {
+            return ret;
+        }
+        ret = sepol_require_not_all(args[2], "cls");
+        if (ret < 0) {
+            return ret;
+        }
+        ret = sepol_require_not_all(args[3], "default_type");
+        if (ret < 0) {
+            return ret;
+        }
+
+        object = args[4];
+
+        success = ksu_type_transition(db, args[0], args[1], args[2], args[3], object);
+        return success ? 0 : -EINVAL;
+    }
+
+    case KSU_SEPOLICY_CMD_TYPE_CHANGE:
+        ret = sepol_require_not_all(args[0], "src");
+        if (ret < 0) {
+            return ret;
+        }
+        ret = sepol_require_not_all(args[1], "tgt");
+        if (ret < 0) {
+            return ret;
+        }
+        ret = sepol_require_not_all(args[2], "cls");
+        if (ret < 0) {
+            return ret;
+        }
+        ret = sepol_require_not_all(args[3], "default_type");
+        if (ret < 0) {
+            return ret;
+        }
+
+        if (header->subcmd == KSU_SEPOLICY_SUBCMD_TYPE_CHANGE_CHANGE) {
+            success = ksu_type_change(db, args[0], args[1], args[2], args[3]);
+        } else if (header->subcmd == KSU_SEPOLICY_SUBCMD_TYPE_CHANGE_MEMBER) {
+            success = ksu_type_member(db, args[0], args[1], args[2], args[3]);
+        } else {
+            pr_err("sepol: unknown subcmd: %d\n", header->subcmd);
+        }
+        return success ? 0 : -EINVAL;
+
+    case KSU_SEPOLICY_CMD_GENFSCON:
+        ret = sepol_require_not_all(args[0], "name");
+        if (ret < 0) {
+            return ret;
+        }
+        ret = sepol_require_not_all(args[1], "path");
+        if (ret < 0) {
+            return ret;
+        }
+        ret = sepol_require_not_all(args[2], "context");
+        if (ret < 0) {
+            return ret;
+        }
+
+        if (!ksu_genfscon(db, args[0], args[1], args[2])) {
+            pr_err("sepol: %d failed.\n", header->cmd);
+            return -EINVAL;
+        }
+        return 0;
+
+    default:
+        pr_err("sepol: unknown cmd: %d\n", header->cmd);
+        return -EINVAL;
+    }
+}
+
+int handle_sepolicy(void __user *user_data, u64 data_len)
+{
+    struct policydb *db = &policydb;
+    struct sepol_batch_cursor cursor;
+    u8 *payload;
+    int ret;
+    int success_cmd_count;
+    u32 cmd_index;
+
+    if (!user_data || !data_len) {
+        return -EINVAL;
+    }
+
+    if (data_len > KSU_SEPOLICY_MAX_BATCH_SIZE) {
+        return -E2BIG;
+    }
+
+    // 4.9 has no kvmalloc; use vmalloc for large userspace batch.
+    payload = vmalloc((size_t)data_len);
+    if (!payload) {
+        return -ENOMEM;
+    }
+
+    if (copy_from_user(payload, user_data, (size_t)data_len)) {
+        ret = -EFAULT;
+        goto out_free;
+    }
+
+    if (!getenforce()) {
+        pr_info("SELinux permissive or disabled when handle policy!\n");
+    }
+
+    mutex_lock(&ksu_sepolicy_mutex);
+
+    cursor.cur = payload;
+    cursor.end = payload + (size_t)data_len;
+
+    ret = 0;
+    success_cmd_count = 0;
+    cmd_index = 0;
+    while (cursor.cur < cursor.end) {
+        struct sepol_data header;
+        const char *args[KSU_SEPOLICY_MAX_ARGS] = { 0 };
+        int expected_argc;
+        u32 arg_index;
+
+        ret = sepol_read_cmd_header(&cursor, &header);
+        if (ret < 0) {
+            pr_err("sepol: failed to read cmd header #%u.\n", cmd_index);
+            goto out_unlock;
+        }
+
+        expected_argc = sepol_expected_argc(header.cmd);
+        if (expected_argc < 0 || expected_argc > KSU_SEPOLICY_MAX_ARGS) {
+            ret = -EINVAL;
+            pr_err("sepol: invalid cmd header #%u.\n", cmd_index);
+            goto out_unlock;
+        }
+
+        for (arg_index = 0; arg_index < (u32)expected_argc; arg_index++) {
+            ret = sepol_read_string(&cursor, &args[arg_index]);
+            if (ret < 0) {
+                pr_err("sepol: failed to read cmd #%u arg #%u.\n", cmd_index, arg_index);
+                goto out_unlock;
+            }
+        }
+
+        ret = apply_one_sepolicy_cmd(db, &header, args);
+        if (ret < 0) {
+            pr_err("sepol: cmd #%u failed, cmd=%u subcmd=%u.\n", cmd_index, header.cmd, header.subcmd);
+        } else {
+            success_cmd_count++;
+        }
+        cmd_index++;
+    }
+
+    reset_avc_cache();
+    ret = success_cmd_count;
+
+out_unlock:
+    mutex_unlock(&ksu_sepolicy_mutex);
+out_free:
+    vfree(payload);
+
+    return ret;
+}
+'''
+open(os.path.join(D,"selinux/sepolicy.c"),"w").write(SEPOLICY_49)
+open(os.path.join(D,"selinux/rules.c"),"w").write(RULES_49)
+# sepolicy.h: drop obsolete dup/destroy prototypes (rewrite has no dup/swap)
+_p = os.path.join(D, "selinux/sepolicy.h")
+_c = open(_p).read()
+_c = _c.replace("struct selinux_policy *ksu_dup_sepolicy(struct selinux_policy *old_pol);\n", "")
+_c = _c.replace("void ksu_destroy_sepolicy(struct selinux_policy *orig);\n", "")
+open(_p, "w").write(_c)
+print("sepolicy.c / rules.c rewritten for 4.9")
+PY
+grep -q '#define KSU_SPOLICY_4_9' drivers/kernelsu/selinux/rules.c || echo "[+] sepolicy 4.9 rewrite installed"
 
 # wiring (idempotent)
 grep -q 'CONFIG_KSU) +=' drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
