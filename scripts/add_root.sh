@@ -1,26 +1,24 @@
 #!/usr/bin/env bash
-# Chimera V4 (4.9 Non-GKI) + SukiSU Nova (builtin) + SUSFS v2.3.0
+# Chimera V4 (4.9 Non-GKI) + SukiSU-Nova @builtin-new/5091a299f (SUSFS inline-hook backend 3.4-5.4)
+# Source ALREADY ships full SUSFS v2.2 + hooks with matching (static_key_true, const char __user **) ABI.
+# NO susfs patch, NO extra hook rewrite needed beyond selinux transition.
 set -e
 KROOT=$(pwd)
-echo "[+] SukiSU Nova + SUSFS integration on 4.9"
+echo "[+] SukiSU-Nova (5091a299f) driver drop-in"
 
-# ---------- 1. SukiSU-Nova builtin branch ----------
-git clone --depth 1 -b builtin https://github.com/SukiSU-Nova/SukiSU-Nova /tmp/SukiSU 2>/dev/null || true
-rm -rf drivers/kernelsu
+# ---------- 1. SukiSU-Nova @ 5091a299f (ABI-matching commit) ----------
+rm -rf /tmp/SukiSU drivers/kernelsu
+git clone --filter=blob:none https://github.com/SukiSU-Nova/SukiSU-Nova /tmp/SukiSU 2>/dev/null
+git -C /tmp/SukiSU checkout 5091a299f8b1dddf74338856af92c1b5028bf3a6 2>/dev/null
 mkdir -p drivers/kernelsu
 cp -a /tmp/SukiSU/kernel/. drivers/kernelsu/
 rm -f drivers/kernelsu/setup.sh
+
+# wiring (idempotent)
 grep -q 'CONFIG_KSU) +=' drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
 grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/endmenu/i\source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 
-# ---------- 2. SUSFS v2.3.0 for 4.9 (provides all manual hooks) ----------
-curl -sL -o fs/susfs.c https://raw.githubusercontent.com/wxx9248/susfs4ksu/kernel-4.9-v2/kernel_patches/fs/susfs.c
-curl -sL -o include/linux/susfs.h https://raw.githubusercontent.com/wxx9248/susfs4ksu/kernel-4.9-v2/kernel_patches/include/linux/susfs.h
-curl -sL -o include/linux/susfs_def.h https://raw.githubusercontent.com/wxx9248/susfs4ksu/kernel-4.9-v2/kernel_patches/include/linux/susfs_def.h
-curl -sL -o /tmp/susfs.patch https://raw.githubusercontent.com/wxx9248/susfs4ksu/kernel-4.9-v2/kernel_patches/50_add_susfs_in_kernel-4.9.patch
-patch -p1 --forward -f < /tmp/susfs.patch || echo "susfs patch partial"
-
-# ---------- 3. selinux hooks.c: is_ksu_transition (not covered by susfs patch) ----------
+# ---------- 2. selinux transition hook (missing in source, not part of susfs) ----------
 python3 - <<'PY'
 import re
 p="security/selinux/hooks.c"
@@ -32,7 +30,6 @@ if "is_ksu_transition" not in s:
          '\t\t\t      const struct task_security_struct *new_tsec);\n'
          '#endif\n')
     s=s.replace(anchor, ins+anchor, 1)
-    # insert check after the sid-equality return
     anchor2="\tif (new_tsec->sid == old_tsec->sid)\n\t\treturn 0; /* No change in credentials */\n"
     ins2=anchor2+"\n#ifdef CONFIG_KSU\n\tif (is_ksu_transition(old_tsec, new_tsec))\n\t\treturn 0;\n#endif\n"
     if anchor2 in s:
@@ -43,25 +40,10 @@ else:
     print("selinux hook already present")
 PY
 
-# ---------- 4. defconfig ----------
+# ---------- 3. Wifi fix only (not root-related); defconfig already has KSU/SUSFS ----------
 CFG=arch/arm64/configs/chimera_defconfig
 curl -sL -o /tmp/wifi_fix.py https://raw.githubusercontent.com/IniGwYaN/Elfa-Kernel/main/scripts/chimera_wifi_fix.py
 python3 /tmp/wifi_fix.py "$CFG"
-cat >> "$CFG" <<'EOF'
-CONFIG_KSU=y
-CONFIG_KSU_FEATURE_ADBROOT=y
-CONFIG_KSU_SUSFS=y
-CONFIG_KSU_SUSFS_SUS_PATH=y
-CONFIG_KSU_SUSFS_SUS_MOUNT=y
-CONFIG_KSU_SUSFS_SUS_KSTAT=y
-CONFIG_KSU_SUSFS_SPOOF_UNAME=y
-CONFIG_KSU_SUSFS_ENABLE_LOG=y
-CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y
-CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
-CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
-CONFIG_KSU_SUSFS_SUS_MAP=y
-CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y
-EOF
-echo "[+] defconfig KSU/SUSFS lines:"
-grep -nE "CONFIG_KSU|SUSFS" "$CFG" | head -40
+echo "[+] KSU/SUSFS defconfig lines:"
+grep -nE "CONFIG_KSU" "$CFG" | head -25
 echo "[+] done"
