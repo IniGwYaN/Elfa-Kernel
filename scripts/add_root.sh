@@ -1223,14 +1223,14 @@ static bool remove_avtab_node(struct policydb *db, struct avtab_node *node)
 
     for (i = 0; i < db->te_avtab.nslot; i++) {
         prev = NULL;
-        for (n = db->te_avtab.htable[i]; n; prev = n, n = n->next) {
+        for (n = (struct avtab_node *)flex_array_get_ptr(db->te_avtab.htable, i); n; prev = n, n = n->next) {
             if (n != node)
                 continue;
 
             if (prev)
                 prev->next = n->next;
             else
-                db->te_avtab.htable[i] = n->next;
+                flex_array_put_ptr(db->te_avtab.htable, i, n->next, GFP_KERNEL);
 
             if (db->te_avtab.nel > 0)
                 db->te_avtab.nel--;
@@ -1239,7 +1239,7 @@ static bool remove_avtab_node(struct policydb *db, struct avtab_node *node)
                 shrink_size += sizeof(u8) + sizeof(u8) + sizeof(u32) * ARRAY_SIZE(n->datum.u.xperms->perms.p);
             }
             n->next = NULL;
-            removed.htable[0] = n;
+            flex_array_put_ptr(removed.htable, 0, n, GFP_KERNEL);
             removed.nel = 1;
             avtab_destroy(&removed);
             if (db->len >= shrink_size)
