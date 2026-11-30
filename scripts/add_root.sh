@@ -994,6 +994,43 @@ _c = open(_p).read()
 _c = _c.replace("    atomic_set(&current->seccomp.filter_count, 0);\n", "")
 open(_p, "w").write(_c)
 print("app_profile.c filter_count dropped")
+# 3n) selinux.c: backport to 4.9
+_p = os.path.join(D, "selinux/selinux.c")
+_c = open(_p).read()
+_inc = '#include "ksu.h"\n'
+_compat = '''#include "ksu.h"
+#include <linux/security.h>
+
+#ifndef CONFIG_KSU_4_9_SELINUX_COMPAT
+#define CONFIG_KSU_4_9_SELINUX_COMPAT
+#ifdef selinux_cred
+#undef selinux_cred
+#endif
+#define selinux_cred(cred) ((struct task_security_struct *)(cred)->security)
+
+static inline u32 ksu_current_sid(void)
+{
+    const struct task_security_struct *tsec =
+        (const struct task_security_struct *)current_cred()->security;
+    return tsec ? tsec->sid : 0;
+}
+
+#ifdef CONFIG_SECURITY_SELINUX_DEVELOP
+extern int selinux_enforcing;
+#endif
+#ifdef CONFIG_SECURITY_SELINUX_DISABLE
+extern int selinux_enabled;
+#endif
+#endif /* CONFIG_KSU_4_9_SELINUX_COMPAT */
+'''
+assert _inc in _c
+_c = _c.replace(_inc, _compat, 1)
+_c = _c.replace("current_sid()", "ksu_current_sid()")
+_c = _c.replace("selinux_state.enforcing = enforce;", "selinux_enforcing = enforce;")
+_c = _c.replace("return selinux_state.enforcing;", "return selinux_enforcing;")
+_c = _c.replace("if (selinux_state.disabled) {", "if (!selinux_enabled) {")
+open(_p, "w").write(_c)
+print("selinux.c 4.9 backport applied")
 MAP = {
   "<linux/compiler_types.h>": "<linux/compiler.h>",
   "<linux/pgtable.h>": "<asm/pgtable.h>",
