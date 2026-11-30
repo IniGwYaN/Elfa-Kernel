@@ -816,6 +816,14 @@ for _f in ["infra/event_queue.h", "infra/event_queue.c"]:
     _c = _c.replace("EPOLLIN", "POLLIN")
     open(_p, "w").write(_c)
 print("event_queue poll-fixed for 4.9")
+# 3g) seccomp_cache.c: define SECCOMP_ARCH_NATIVE_NR fallback for 4.9
+_p = os.path.join(D, "infra/seccomp_cache.c")
+_c = open(_p).read()
+if "SECCOMP_ARCH_NATIVE_NR" in _c and "#ifndef SECCOMP_ARCH_NATIVE_NR" not in _c:
+    _c = _c.replace('#include "klog.h"',
+        '#include "klog.h"\n#ifndef SECCOMP_ARCH_NATIVE_NR\n#define SECCOMP_ARCH_NATIVE_NR __NR_syscalls\n#endif', 1)
+    open(_p, "w").write(_c)
+print("seccomp_cache.c native-nr fallback added")
 MAP = {
   "<linux/compiler_types.h>": "<linux/compiler.h>",
   "<linux/pgtable.h>": "<asm/pgtable.h>",
