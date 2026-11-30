@@ -36,6 +36,19 @@ for p in ["core/init.c","feature/sucompat.c","runtime/ksud_integration.c"]:
     patch(p,g1)
 # 2) MODULE_IMPORT_NS fallback (4.9 lacks it)
 # 3) 4.9 header mapping: newer kernel include names -> 4.9 equivalents
+# 3b) missing-API fallbacks for 4.9
+def api_fallback(p):
+    f=os.path.join(D,p)
+    if not os.path.exists(f): return
+    s=open(f).read()
+    if "strncpy_from_user_nofault" in s:
+        s = s.replace("""#include <linux/uaccess.h>""","""#include <linux/uaccess.h>
+#ifndef strncpy_from_user_nofault
+#define strncpy_from_user_nofault(src, dst, cnt) strncpy_from_user(dst, src, cnt)
+#endif""",1)
+        open(f,"w").write(s)
+        print("api fallback:",p)
+api_fallback("feature/sucompat.c")
 MAP = {
   "<linux/compiler_types.h>": "<linux/compiler.h>",
   "<linux/pgtable.h>": "<asm/pgtable.h>",
