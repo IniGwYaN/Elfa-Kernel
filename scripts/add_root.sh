@@ -824,6 +824,15 @@ if "SECCOMP_ARCH_NATIVE_NR" in _c and "#ifndef SECCOMP_ARCH_NATIVE_NR" not in _c
         '#include "klog.h"\n#ifndef SECCOMP_ARCH_NATIVE_NR\n#define SECCOMP_ARCH_NATIVE_NR __NR_syscalls\n#endif', 1)
     open(_p, "w").write(_c)
 print("seccomp_cache.c native-nr fallback added")
+# 3h) su_mount_ns.c: use <linux/mount.h> + local MS_* fallback
+_p = os.path.join(D, "infra/su_mount_ns.c")
+_c = open(_p).read()
+if "#include <uapi/linux/mount.h>" in _c:
+    _c = _c.replace("#include <uapi/linux/mount.h>", "#include <linux/mount.h>", 1)
+    _fallback = "\n#ifndef MS_PRIVATE\n#define MS_PRIVATE (1UL << 18)\n#endif\n#ifndef MS_REC\n#define MS_REC (1UL << 14)\n#endif\n"
+    _c = _c.replace("#include <linux/mount.h>", "#include <linux/mount.h>" + _fallback, 1)
+    open(_p, "w").write(_c)
+print("su_mount_ns.c mount include fixed")
 MAP = {
   "<linux/compiler_types.h>": "<linux/compiler.h>",
   "<linux/pgtable.h>": "<asm/pgtable.h>",
