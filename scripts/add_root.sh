@@ -50,7 +50,7 @@ def api_fallback(p):
         print("api fallback:",p)
 api_fallback("feature/sucompat.c")
 # 3c) rewrite lsm_hook.c for 4.9 (security_hook_heads uses list_head, not hlist)
-LSM_49 = r'''#include <linux/compiler.h>
+LSM_49 = """#include <linux/compiler.h>
 #include <linux/errno.h>
 #include <linux/kallsyms.h>
 #include <linux/kernel.h>
@@ -157,8 +157,7 @@ int ksu_lsm_hook(struct ksu_lsm_hook *hook)
     }
     heads_size = sizeof(struct security_hook_heads);
     if (!kallsyms_lookup_size_offset(heads_addr, &heads_size, NULL))
-        pr_warn("lookup head size failed
-");
+        pr_warn("lookup head size failed\n");
 
     head = (struct list_head *)heads_addr;
     head_end = (struct list_head *)(heads_addr + heads_size);
@@ -205,8 +204,7 @@ int ksu_lsm_hook(struct ksu_lsm_hook *hook)
 
     hook->entry = selected_entry;
     hook->original = selected_origin;
-    pr_info("lsm_hook: patched %s hook slot %px from %px to %px
-", hook->head_name ?: "unknown",
+    pr_info("lsm_hook: patched %s hook slot %px from %px to %px\n", hook->head_name ?: "unknown",
             selected_slot, selected_origin, hook->replacement);
     goto out_unlock;
 
@@ -227,8 +225,7 @@ void ksu_lsm_unhook(struct ksu_lsm_hook *hook)
     }
     slot = (void **)((char *)hook->entry + hook->hook_offset);
     if (ksu_lsm_hook_patch_slot(slot, hook->original)) {
-        pr_err("lsm_hook: failed to restore %s
-", hook->head_name ?: "unknown");
+        pr_err("lsm_hook: failed to restore %s\n", hook->head_name ?: "unknown");
         mutex_unlock(&ksu_lsm_hook_lock);
         return;
     }
@@ -250,8 +247,7 @@ void ksu_unregister_lsm_hook(struct ksu_lsm_hook *hook)
 
 void __init ksu_lsm_hook_init(void)
 {
-    pr_info("lsm_hook: init, tracked hooks=%d
-", READ_ONCE(ksu_lsm_hook_count));
+    pr_info("lsm_hook: init, tracked hooks=%d\n", READ_ONCE(ksu_lsm_hook_count));
 }
 
 void __exit ksu_lsm_hook_exit(void)
@@ -266,7 +262,7 @@ void __exit ksu_lsm_hook_exit(void)
     for (i = count - 1; i >= 0; i--)
         ksu_lsm_unhook(hooks[i]);
 }
-'''
+"""
 open(os.path.join(D,"hook/lsm_hook.c"),"w").write(LSM_49)
 print("lsm_hook.c rewritten for 4.9")
 MAP = {
