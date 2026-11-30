@@ -49,6 +49,7 @@ def api_fallback(p):
         open(f,"w").write(s)
         print("api fallback:",p)
 api_fallback("feature/sucompat.c")
+api_fallback("sulog/event.c")
 # 3c) rewrite lsm_hook.c for 4.9 (security_hook_heads uses list_head, not hlist)
 LSM_49 = """#include <linux/compiler.h>
 #include <linux/errno.h>
