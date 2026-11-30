@@ -833,6 +833,13 @@ if "#include <uapi/linux/mount.h>" in _c:
     _c = _c.replace("#include <linux/mount.h>", "#include <linux/mount.h>" + _fallback, 1)
     open(_p, "w").write(_c)
 print("su_mount_ns.c mount include fixed")
+# 3i) su_mount_ns.c: ksys_close/ksys_unshare -> sys_close/sys_unshare (4.9)
+_p = os.path.join(D, "infra/su_mount_ns.c")
+_c = open(_p).read()
+_c = _c.replace("ksys_close(", "sys_close(")
+_c = _c.replace("ksys_unshare(", "sys_unshare(")
+open(_p, "w").write(_c)
+print("su_mount_ns.c ksys->sys fixed")
 MAP = {
   "<linux/compiler_types.h>": "<linux/compiler.h>",
   "<linux/pgtable.h>": "<asm/pgtable.h>",
