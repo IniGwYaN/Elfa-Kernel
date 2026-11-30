@@ -891,6 +891,11 @@ static const struct fsnotify_ops ksu_ops = {
     .handle_event = ksu_handle_event,
 };
 
+static void ksu_free_mark(struct fsnotify_mark *mark)
+{
+    kfree(mark);
+}
+
 static int add_mark_on_inode(struct inode *inode, u32 mask, struct fsnotify_mark **out)
 {
     struct fsnotify_mark *m;
@@ -898,11 +903,6 @@ static int add_mark_on_inode(struct inode *inode, u32 mask, struct fsnotify_mark
     m = kzalloc(sizeof(*m), GFP_KERNEL);
     if (!m)
         return -ENOMEM;
-
-    static void ksu_free_mark(struct fsnotify_mark *mark)
-    {
-        kfree(mark);
-    }
 
     fsnotify_init_mark(m, ksu_free_mark);
     m->mask = mask;
