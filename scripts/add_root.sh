@@ -49,6 +49,226 @@ def api_fallback(p):
         open(f,"w").write(s)
         print("api fallback:",p)
 api_fallback("feature/sucompat.c")
+# 3c) rewrite lsm_hook.c for 4.9 (security_hook_heads uses list_head, not hlist)
+LSM_49 = r'''#include <linux/compiler.h>
+#include <linux/errno.h>
+#include <linux/kallsyms.h>
+#include <linux/kernel.h>
+#include <linux/lsm_hooks.h>
+#include <linux/list.h>
+#include <linux/mutex.h>
+#include <linux/rcupdate.h>
+#include <linux/string.h>
+#include <linux/version.h>
+
+#include "infra/symbol_resolver.h"
+#include "hook/lsm_hook.h"
+#include "hook/patch_memory.h"
+#include "klog.h"
+
+struct ksu_lsm_hook_entry {
+    struct ksu_lsm_hook *hook;
+};
+
+static DEFINE_MUTEX(ksu_lsm_hook_lock);
+static struct ksu_lsm_hook_entry ksu_lsm_hook_entries[16];
+static int ksu_lsm_hook_count;
+
+static bool ksu_lsm_hook_is_tracked(struct ksu_lsm_hook *hook)
+{
+    int i;
+    for (i = 0; i < ksu_lsm_hook_count; i++)
+        if (ksu_lsm_hook_entries[i].hook == hook)
+            return true;
+    return false;
+}
+
+static int ksu_lsm_hook_track(struct ksu_lsm_hook *hook)
+{
+    if (ksu_lsm_hook_is_tracked(hook))
+        return 0;
+    if (ksu_lsm_hook_count >= ARRAY_SIZE(ksu_lsm_hook_entries))
+        return -ENOSPC;
+    ksu_lsm_hook_entries[ksu_lsm_hook_count++].hook = hook;
+    return 0;
+}
+
+static void ksu_lsm_hook_untrack(struct ksu_lsm_hook *hook)
+{
+    int i;
+    for (i = 0; i < ksu_lsm_hook_count; i++) {
+        if (ksu_lsm_hook_entries[i].hook != hook)
+            continue;
+        ksu_lsm_hook_entries[i] = ksu_lsm_hook_entries[--ksu_lsm_hook_count];
+        return;
+    }
+}
+
+static int ksu_lsm_hook_patch_slot(void **slot, void *value)
+{
+    int ret = ksu_patch_text(slot, &value, sizeof(value), KSU_PATCH_TEXT_FLUSH_DCACHE);
+    if (!ret)
+        smp_wmb();
+    return ret;
+}
+
+int ksu_lsm_hook(struct ksu_lsm_hook *hook)
+{
+    int ret = 0;
+    struct list_head *head;
+    struct list_head *head_end;
+    struct security_hook_list *entry;
+    unsigned long heads_addr, heads_size;
+    void *target;
+    const char *target_name;
+    struct security_hook_list *selected_entry = NULL;
+    void **selected_slot = NULL;
+    void *selected_origin = NULL;
+
+    if (!hook || !hook->replacement)
+        return -EINVAL;
+
+    mutex_lock(&ksu_lsm_hook_lock);
+
+    if (hook->entry) {
+        ret = -EALREADY;
+        goto out_unlock;
+    }
+
+    target_name = hook->target_name;
+    if (!target_name) {
+        ret = -EINVAL;
+        goto out_unlock;
+    }
+
+    target = hook->original;
+    if (!target) {
+        target = ksu_resolve_symbol_for_functable_hook(target_name);
+        if (!target) {
+            ret = -ENOENT;
+            goto out_unlock;
+        }
+    }
+
+    heads_addr = find_kernel_symbol_exact("security_hook_heads");
+    if (!heads_addr) {
+        ret = -ENOENT;
+        goto out_unlock;
+    }
+    heads_size = sizeof(struct security_hook_heads);
+    if (!kallsyms_lookup_size_offset(heads_addr, &heads_size, NULL))
+        pr_warn("lookup head size failed
+");
+
+    head = (struct list_head *)heads_addr;
+    head_end = (struct list_head *)(heads_addr + heads_size);
+
+    for (; head < head_end; head++) {
+        list_for_each_entry(entry, head, list) {
+            void **slot = (void **)((char *)entry + hook->hook_offset);
+            void *current_origin = READ_ONCE(*slot);
+            int j;
+            for (j = 0; j < ksu_lsm_hook_count; j++) {
+                if (ksu_lsm_hook_entries[j].hook->replacement == current_origin) {
+                    current_origin = ksu_lsm_hook_entries[j].hook->original;
+                    break;
+                }
+            }
+            if (current_origin == hook->replacement) {
+                ret = -EALREADY;
+                goto out_unlock;
+            }
+            if (current_origin == target) {
+                selected_entry = entry;
+                selected_slot = slot;
+                selected_origin = current_origin;
+                break;
+            }
+        }
+        if (selected_entry)
+            break;
+    }
+
+    if (!selected_entry) {
+        ret = -ENOENT;
+        goto out_unlock;
+    }
+
+    ret = ksu_lsm_hook_track(hook);
+    if (ret)
+        goto out_unlock;
+
+    if (ksu_lsm_hook_patch_slot(selected_slot, hook->replacement)) {
+        ret = -EFAULT;
+        goto out_untrack;
+    }
+
+    hook->entry = selected_entry;
+    hook->original = selected_origin;
+    pr_info("lsm_hook: patched %s hook slot %px from %px to %px
+", hook->head_name ?: "unknown",
+            selected_slot, selected_origin, hook->replacement);
+    goto out_unlock;
+
+out_untrack:
+    ksu_lsm_hook_untrack(hook);
+out_unlock:
+    mutex_unlock(&ksu_lsm_hook_lock);
+    return ret;
+}
+
+void ksu_lsm_unhook(struct ksu_lsm_hook *hook)
+{
+    void **slot;
+    mutex_lock(&ksu_lsm_hook_lock);
+    if (!hook->entry) {
+        mutex_unlock(&ksu_lsm_hook_lock);
+        return;
+    }
+    slot = (void **)((char *)hook->entry + hook->hook_offset);
+    if (ksu_lsm_hook_patch_slot(slot, hook->original)) {
+        pr_err("lsm_hook: failed to restore %s
+", hook->head_name ?: "unknown");
+        mutex_unlock(&ksu_lsm_hook_lock);
+        return;
+    }
+    synchronize_rcu();
+    ksu_lsm_hook_untrack(hook);
+    hook->entry = NULL;
+    mutex_unlock(&ksu_lsm_hook_lock);
+}
+
+int ksu_register_lsm_hook(struct ksu_lsm_hook *hook)
+{
+    return ksu_lsm_hook(hook);
+}
+
+void ksu_unregister_lsm_hook(struct ksu_lsm_hook *hook)
+{
+    ksu_lsm_unhook(hook);
+}
+
+void __init ksu_lsm_hook_init(void)
+{
+    pr_info("lsm_hook: init, tracked hooks=%d
+", READ_ONCE(ksu_lsm_hook_count));
+}
+
+void __exit ksu_lsm_hook_exit(void)
+{
+    struct ksu_lsm_hook *hooks[ARRAY_SIZE(ksu_lsm_hook_entries)];
+    int count, i;
+    mutex_lock(&ksu_lsm_hook_lock);
+    count = ksu_lsm_hook_count;
+    for (i = 0; i < count; i++)
+        hooks[i] = ksu_lsm_hook_entries[i].hook;
+    mutex_unlock(&ksu_lsm_hook_lock);
+    for (i = count - 1; i >= 0; i--)
+        ksu_lsm_unhook(hooks[i]);
+}
+'''
+open(os.path.join(D,"hook/lsm_hook.c"),"w").write(LSM_49)
+print("lsm_hook.c rewritten for 4.9")
 MAP = {
   "<linux/compiler_types.h>": "<linux/compiler.h>",
   "<linux/pgtable.h>": "<asm/pgtable.h>",
