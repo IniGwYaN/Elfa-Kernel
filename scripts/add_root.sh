@@ -2437,6 +2437,26 @@ _defs = """
 if "CHANGE_MANAGER_UID" not in _c.splitlines()[0] and "CHANGE_MANAGER_UID" not in _c[:2000]:
     _c = _c.replace("uint32_t ksuver_override = 0;", "uint32_t ksuver_override = 0;" + _defs, 1)
 # drop GET_SULOG_DUMP_V2 block (ksu_sulog_handle_compat_dump missing in 43d8ce60)
+_dump_block = """    if (magic2 == GET_SULOG_DUMP_V2) {
+        /* only root is allowed for this command */
+        if (current_uid().val != 0)
+            return -EPERM;
+
+        int ret = ksu_sulog_handle_compat_dump(arg);
+        if (ret)
+            return ret;
+
+        if (copy_to_user(arg, &reply, sizeof(reply)))
+            return -EFAULT;
+        return 0;
+    }
+
+"""
+if _dump_block in _c:
+    _c = _c.replace(_dump_block, "")
+    print("dispatch supercall.c: drop compat dump block (literal)")
+else:
+    print("dispatch supercall.c: dump block literal not found")
 import re as _re2
 _pat2 = _re2.compile(r"    if \(magic2 == GET_SULOG_DUMP_V2\) \n.*?\n    }\n\n", _re2.S)
 _c, _n2 = _pat2.subn("", _c)
