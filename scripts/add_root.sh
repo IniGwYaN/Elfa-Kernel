@@ -899,10 +899,15 @@ static int add_mark_on_inode(struct inode *inode, u32 mask, struct fsnotify_mark
     if (!m)
         return -ENOMEM;
 
-    fsnotify_init_mark(m, g);
+    static void ksu_free_mark(struct fsnotify_mark *mark)
+    {
+        kfree(mark);
+    }
+
+    fsnotify_init_mark(m, ksu_free_mark);
     m->mask = mask;
 
-    if (fsnotify_add_inode_mark(m, inode, 0)) {
+    if (fsnotify_add_mark(m, g, inode, NULL, 0)) {
         fsnotify_put_mark(m);
         return -EINVAL;
     }
