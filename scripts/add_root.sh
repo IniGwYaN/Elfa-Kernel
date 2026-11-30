@@ -44,7 +44,7 @@ def api_fallback(p):
     if "strncpy_from_user_nofault" in s:
         s = s.replace("""#include <linux/uaccess.h>""","""#include <linux/uaccess.h>
 #ifndef strncpy_from_user_nofault
-#define strncpy_from_user_nofault(src, dst, cnt) strncpy_from_user(dst, src, cnt)
+#define strncpy_from_user_nofault(dst, src, cnt) strncpy_from_user(dst, src, cnt)
 #endif""",1)
         open(f,"w").write(s)
         print("api fallback:",p)
