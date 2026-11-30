@@ -35,15 +35,28 @@ def g1(s):
 for p in ["core/init.c","feature/sucompat.c","runtime/ksud_integration.c"]:
     patch(p,g1)
 # 2) MODULE_IMPORT_NS fallback (4.9 lacks it)
-# 3) linux/compiler_types.h does not exist pre-5.x; 4.9 keeps it in compiler.h
+# 3) 4.9 header mapping: newer kernel include names -> 4.9 equivalents
+MAP = {
+  "<linux/compiler_types.h>": "<linux/compiler.h>",
+  "<linux/pgtable.h>": "<asm/pgtable.h>",
+  "<linux/sched/signal.h>": "<linux/sched.h>",
+  "<linux/sched/task.h>": "<linux/sched.h>",
+  "<linux/sched/task_stack.h>": "<linux/sched.h>",
+  "<linux/sched/user.h>": "<linux/sched.h>",
+  "<linux/minmax.h>": "<linux/kernel.h>",
+  "<linux/hex.h>": "<linux/kernel.h>",
+  "<linux/input-event-codes.h>": "<linux/input.h>",
+}
 for root,_,fs in os.walk(D):
     for f in fs:
         if f.endswith((".c",".h")):
             fp=os.path.join(root,f)
-            s=open(fp).read()
-            if "#include <linux/compiler_types.h>" in s:
-                open(fp,"w").write(s.replace("#include <linux/compiler_types.h>","#include <linux/compiler.h>"))
-                print("compiler_types.h swap:", os.path.relpath(fp,D))
+            s=open(fp).read(); ns=s
+            for a,b in MAP.items():
+                ns=ns.replace("#include "+a, "#include "+b)
+            if ns!=s:
+                open(fp,"w").write(ns)
+                print("header mapped:", os.path.relpath(fp,D))
 def g2(s):
     return s.replace("""#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
 MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
