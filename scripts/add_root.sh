@@ -14,6 +14,38 @@ mkdir -p drivers/kernelsu
 cp -a /tmp/SukiSU/kernel/. drivers/kernelsu/
 # top-level uapi/ (app_profile.h etc) lives outside kernel/ in this repo
 cp -a /tmp/SukiSU/uapi drivers/kernelsu/
+
+# ---------- 1b. 4.9 compatibility fixes in copied driver ----------
+# syscall_fn_t does not exist pre-5.0; syscall hooks are non-SUSFS only,
+# so exclude the header where it is included unconditionally.
+python3 - <<'PY'
+import os, re
+D="drivers/kernelsu"
+def patch(p, sub):
+    f=os.path.join(D,p)
+    if not os.path.exists(f): return
+    s=open(f).read()
+    if sub(s)!=s:
+        open(f,"w").write(sub(s))
+        print("patched",p)
+# 1) guard syscall_hook.h includes with non-SUSFS
+def g1(s):
+    return s.replace('#include "hook/syscall_hook.h"',
+        '#ifndef CONFIG_KSU_SUSFS\n#include "hook/syscall_hook.h"\n#endif')
+for p in ["core/init.c","feature/sucompat.c","runtime/ksud_integration.c"]:
+    patch(p,g1)
+# 2) MODULE_IMPORT_NS fallback (4.9 lacks it)
+def g2(s):
+    return s.replace("""#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
+MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
+#else
+MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+#endif""",
+"""#if defined(MODULE_IMPORT_NS) && LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
+MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
+#endif""")
+patch("core/init.c",g2)
+PY
 rm -f drivers/kernelsu/setup.sh
 
 # wiring (idempotent)
