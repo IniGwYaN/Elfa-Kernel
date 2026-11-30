@@ -978,6 +978,16 @@ void __exit ksu_observer_exit(void)
 """
 open(os.path.join(D,"manager/pkg_observer.c"),"w").write(OB_49)
 print("pkg_observer.c rewritten for 4.9")
+# 3l) allowlist.c: kernel_write const char*, task_work_add bool, fallthrough
+_p = os.path.join(D, "policy/allowlist.c")
+_c = open(_p).read()
+_c = _c.replace("kernel_write(fp, &magic, sizeof(magic), &off)", "kernel_write(fp, (const char *)&magic, sizeof(magic), &off)")
+_c = _c.replace("kernel_write(fp, &version, sizeof(version), &off)", "kernel_write(fp, (const char *)&version, sizeof(version), &off)")
+_c = _c.replace("kernel_write(fp, &p->profile, sizeof(p->profile), &off)", "kernel_write(fp, (const char *)&p->profile, sizeof(p->profile), &off)")
+_c = _c.replace("task_work_add(tsk, cb, TWA_RESUME)", "task_work_add(tsk, cb, true)")
+_c = _c.replace("        fallthrough;", "        /* fall through */")
+open(_p, "w").write(_c)
+print("allowlist.c 4.9 fixes applied")
 MAP = {
   "<linux/compiler_types.h>": "<linux/compiler.h>",
   "<linux/pgtable.h>": "<asm/pgtable.h>",
