@@ -988,6 +988,12 @@ _c = _c.replace("task_work_add(tsk, cb, TWA_RESUME)", "task_work_add(tsk, cb, tr
 _c = _c.replace("        fallthrough;", "        /* fall through */")
 open(_p, "w").write(_c)
 print("allowlist.c 4.9 fixes applied")
+# 3m) app_profile.c: drop seccomp.filter_count (not in 4.9)
+_p = os.path.join(D, "policy/app_profile.c")
+_c = open(_p).read()
+_c = _c.replace("    atomic_set(&current->seccomp.filter_count, 0);\n", "")
+open(_p, "w").write(_c)
+print("app_profile.c filter_count dropped")
 MAP = {
   "<linux/compiler_types.h>": "<linux/compiler.h>",
   "<linux/pgtable.h>": "<asm/pgtable.h>",
