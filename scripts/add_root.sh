@@ -1,38 +1,47 @@
 #!/usr/bin/env bash
 # Chimera V4 (4.9 Non-GKI) + SukiSU Nova (builtin) + SUSFS v2.3.0
-# Runs in GHA after source checkout. Adds root manager + SUSFS.
 set -e
 KROOT=$(pwd)
 echo "[+] SukiSU Nova + SUSFS integration on 4.9"
 
 # ---------- 1. SukiSU-Nova builtin branch ----------
-echo "[+] Fetch SukiSU-Nova builtin"
-git clone --depth 1 -b builtin https://github.com/SukiSU-Nova/SukiSU-Nova /tmp/SukiSU || true
+git clone --depth 1 -b builtin https://github.com/SukiSU-Nova/SukiSU-Nova /tmp/SukiSU 2>/dev/null || true
 rm -rf drivers/kernelsu
 mkdir -p drivers/kernelsu
 cp -a /tmp/SukiSU/kernel/. drivers/kernelsu/
 rm -f drivers/kernelsu/setup.sh
-# wire into drivers/Makefile + Kconfig
 grep -q 'CONFIG_KSU) +=' drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
 grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/endmenu/i\source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 
-# ---------- 2. manual hook patch (rksuorg 4.4_4.9) ----------
-echo "[+] Apply manual hook patch"
-curl -sL -o /tmp/hook.patch https://raw.githubusercontent.com/rksuorg/kernel_patches/master/manual_hook/kernel-4.4_4.9.patch
-cd "$KROOT"
-patch -p1 --forward -f < /tmp/hook.patch || echo "hook patch partial (some hunks may fail)"
-
-# set_memory.h backport for KPM (<4.19) from reference repo
-curl -sL -o include/linux/set_memory.h https://raw.githubusercontent.com/ciroprogamer/KERNELSU-YSL/SukiSUnoSUSFS/include/linux/set_memory.h
-
-# ---------- 3. SUSFS v2.3.0 for 4.9 ----------
-echo "[+] Fetch SUSFS 4.9 (v2.3.0)"
+# ---------- 2. SUSFS v2.3.0 for 4.9 (provides all manual hooks) ----------
 curl -sL -o fs/susfs.c https://raw.githubusercontent.com/wxx9248/susfs4ksu/kernel-4.9-v2/kernel_patches/fs/susfs.c
 curl -sL -o include/linux/susfs.h https://raw.githubusercontent.com/wxx9248/susfs4ksu/kernel-4.9-v2/kernel_patches/include/linux/susfs.h
 curl -sL -o include/linux/susfs_def.h https://raw.githubusercontent.com/wxx9248/susfs4ksu/kernel-4.9-v2/kernel_patches/include/linux/susfs_def.h
 curl -sL -o /tmp/susfs.patch https://raw.githubusercontent.com/wxx9248/susfs4ksu/kernel-4.9-v2/kernel_patches/50_add_susfs_in_kernel-4.9.patch
-cd "$KROOT"
 patch -p1 --forward -f < /tmp/susfs.patch || echo "susfs patch partial"
+
+# ---------- 3. selinux hooks.c: is_ksu_transition (not covered by susfs patch) ----------
+python3 - <<'PY'
+import re
+p="security/selinux/hooks.c"
+s=open(p).read()
+if "is_ksu_transition" not in s:
+    anchor="static int check_nnp_nosuid("
+    ins=('#ifdef CONFIG_KSU\n'
+         'extern bool is_ksu_transition(const struct task_security_struct *old_tsec,\n'
+         '\t\t\t      const struct task_security_struct *new_tsec);\n'
+         '#endif\n')
+    s=s.replace(anchor, ins+anchor, 1)
+    # insert check after the sid-equality return
+    anchor2="\tif (new_tsec->sid == old_tsec->sid)\n\t\treturn 0; /* No change in credentials */\n"
+    ins2=anchor2+"\n#ifdef CONFIG_KSU\n\tif (is_ksu_transition(old_tsec, new_tsec))\n\t\treturn 0;\n#endif\n"
+    if anchor2 in s:
+        s=s.replace(anchor2, ins2, 1)
+    open(p,"w").write(s)
+    print("selinux hooks patched")
+else:
+    print("selinux hook already present")
+PY
 
 # ---------- 4. defconfig ----------
 CFG=arch/arm64/configs/chimera_defconfig
@@ -53,6 +62,6 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
 CONFIG_KSU_SUSFS_SUS_MAP=y
 CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y
 EOF
-echo "[+] defconfig root/SUSFS lines:"
+echo "[+] defconfig KSU/SUSFS lines:"
 grep -nE "CONFIG_KSU|SUSFS" "$CFG" | head -40
 echo "[+] done"
