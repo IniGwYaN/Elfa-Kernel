@@ -16,7 +16,7 @@
 #include <linux/slab.h>
 #include <linux/vmalloc.h>
 #include "erofs_fs.h"
-#include <linux/processor.h>
+#include <asm/processor.h>
 
 /* 4.9 compat: atomic_cond_read_relaxed()/VAL arrived in newer kernels. */
 #ifndef atomic_cond_read_relaxed
