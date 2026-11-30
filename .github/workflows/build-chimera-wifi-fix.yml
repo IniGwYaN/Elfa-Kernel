@@ -31,15 +31,10 @@ jobs:
           curl -L -o neutron.tar.zst https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/03062026/neutron-clang-03062026.tar.zst
           tar --zstd -xf neutron.tar.zst
 
-      - name: Apply WiFi fix patch (Chimera -> Miru net config)
+      - name: Integrate SukiSU Nova (builtin) + SUSFS v2.3.0
         run: |
-          curl -sL -o /tmp/chimera_wifi_fix.py https://raw.githubusercontent.com/IniGwYaN/Elfa-Kernel/main/scripts/chimera_wifi_fix.py
-          python3 /tmp/chimera_wifi_fix.py arch/arm64/configs/chimera_defconfig
-          echo "--- changed lines ---"
-          grep -nE "DEFAULT_TCP_CONG|CFG80211_CRDA_SUPPORT|DNS_RESOLVER|NETFILTER_XT_TARGET_HMARK|SOCK_DIAG|XFRM_INTERFACE|NET_SCH_FQ|TCP_CONG_BBR" arch/arm64/configs/chimera_defconfig
-          # drop stale KernelSU Kconfig ref (dir absent in fork)
-          sed -i '/kernelsu\/Kconfig/d' drivers/Kconfig
-          grep -n kernelsu drivers/Kconfig || echo "kernelsu ref removed"
+          curl -sL -o /tmp/add_root.sh https://raw.githubusercontent.com/IniGwYaN/Elfa-Kernel/main/scripts/add_root.sh
+          bash /tmp/add_root.sh
 
       - name: Build kernel
         run: |
