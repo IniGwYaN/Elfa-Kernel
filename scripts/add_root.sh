@@ -2471,6 +2471,23 @@ _c = _c.replace("        up_write(&uts_sem);\n", "")
 _c = _c.replace("TWA_RESUME", "true")
 open(_p, "w").write(_c)
 print("supercall.c 4.9 patched")
+# 3r) selinux_hide.c: replace with no-op stubs (internal SELinux 6.x API absent in 4.9)
+_hide_49 = """// 4.9 backport: SELinux hide relied on internal selinux_state/selinux_policy (6.x)
+// APIs absent in 4.9 -> provide no-op stubs so the driver links.
+#include <linux/types.h>
+#include "feature/selinux_hide.h"
+
+bool ksu_selinux_hide_running = false;
+bool ksu_selinux_hide_enabled = false;
+
+void ksu_selinux_hide_init(void) {}
+void ksu_selinux_hide_exit(void) {}
+void ksu_selinux_hide_drop_backup_if_unused(void) {}
+void ksu_selinux_hide_handle_second_stage(void) {}
+void ksu_selinux_hide_handle_post_fs_data(void) {}
+"""
+open(os.path.join(D,"feature/selinux_hide.c"),"w").write(_hide_49)
+print("selinux_hide.c replaced with 4.9 stubs")
 PY
 grep -q '#define KSU_SPOLICY_4_9' drivers/kernelsu/selinux/rules.c || echo "[+] sepolicy 4.9 rewrite installed"
 
