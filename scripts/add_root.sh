@@ -2488,6 +2488,70 @@ void ksu_selinux_hide_handle_post_fs_data(void) {}
 """
 open(os.path.join(D,"feature/selinux_hide.c"),"w").write(_hide_49)
 print("selinux_hide.c replaced with 4.9 stubs")
+# 3s) full 4.9 link fixes (avc_spoof, seccomp, path_mount/umount, is_ksu_transition) + setns
+_hide_49_full = """// 4.9 backport: SELinux hide relied on internal selinux_state/selinux_policy (6.x)
+// APIs absent in 4.9 -> provide linking stubs + transition helper.
+#include <linux/types.h>
+#include <linux/string.h>
+#include <linux/cred.h>
+#include <linux/sched.h>
+#include <linux/path.h>
+#include <linux/security.h>
+#include "feature/selinux_hide.h"
+#include "selinux/selinux.h"
+#include "../../../security/selinux/include/objsec.h"
+
+bool ksu_selinux_hide_running = false;
+bool ksu_selinux_hide_enabled = false;
+
+void ksu_selinux_hide_init(void) {}
+void ksu_selinux_hide_exit(void) {}
+void ksu_selinux_hide_drop_backup_if_unused(void) {}
+void ksu_selinux_hide_handle_second_stage(void) {}
+void ksu_selinux_hide_handle_post_fs_data(void) {}
+
+/* avc spoof stubs (6.x SELinux internals absent in 4.9) */
+bool ksu_avc_spoof_enabled = false;
+void ksu_avc_spoof_init(void) {}
+void ksu_avc_spoof_late_init(void) {}
+void ksu_avc_spoof_exit(void) {}
+void ksu_avc_spoof_disable(void) { ksu_avc_spoof_enabled = false; }
+
+/* seccomp filter release stub: 4.9 frees filters inline; nothing needed */
+void seccomp_filter_release(struct task_struct *tsk) {}
+
+/* path_mount/path_umount: VFS internals changed post-4.9; disable per-app module
+ * unmount and make-root-private (non-critical) while keeping the driver linking. */
+int path_mount(const char *dev_name, struct path *path, const char *type_page,
+               unsigned long flags, void *data_page) { return -EINVAL; }
+int path_umount(struct path *path, int flags) { return -EINVAL; }
+
+/* allow transiting into the KSU selinux domain (hook inserted in hooks.c) */
+bool is_ksu_transition(const struct task_security_struct *old_tsec,
+                       const struct task_security_struct *new_tsec)
+{
+    u32 ksu_sid = 0;
+    if (!old_tsec || !new_tsec) return false;
+    if (security_secctx_to_secid(KERNEL_SU_CONTEXT, strlen(KERNEL_SU_CONTEXT),
+                                  &ksu_sid))
+        return false;
+    return new_tsec->sid == ksu_sid && old_tsec->sid != ksu_sid;
+}
+"""
+open(os.path.join(D,"feature/selinux_hide.c"),"w").write(_hide_49_full)
+print("selinux_hide.c full 4.9 stubs written")
+
+# 4.9: sys_setns exists (syscalls.h); replace modern wrapper call.
+_mn = os.path.join(D,"infra/su_mount_ns.c")
+_ms = open(_mn).read()
+if "extern long sys_setns" not in _ms:
+    _ms = _ms.replace("extern long __arm64_sys_setns(const struct pt_regs *regs);",
+                      "extern long __arm64_sys_setns(const struct pt_regs *regs);\n",
+                      "extern long sys_setns(int fd, int nstype);\n", 1)
+    _ms = _ms.replace("return __arm64_sys_setns(&regs);", "return sys_setns(fd, flags);")
+    _ms = _ms.replace("return __x64_sys_setns(&regs);", "return sys_setns(fd, flags);")
+    open(_mn,"w").write(_ms)
+    print("su_mount_ns.c: setns -> sys_setns")
 PY
 grep -q '#define KSU_SPOLICY_4_9' drivers/kernelsu/selinux/rules.c || echo "[+] sepolicy 4.9 rewrite installed"
 
