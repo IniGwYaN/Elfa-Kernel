@@ -7,6 +7,32 @@
 #include <linux/module.h>
 #include <linux/lz4.h>
 
+/* 4.9 kernel exposes only lz4_decompress[*_unknownoutputsize](); upstream
+ * EROFS calls the liblz4-style LZ4_decompress_safe*() names. */
+static inline int LZ4_decompress_safe(const char *src, char *dst,
+				      int src_len, int dst_len)
+{
+	size_t dstlen = dst_len;
+
+	if (lz4_decompress_unknownoutputsize((const unsigned char *)src, src_len,
+					     (unsigned char *)dst, &dstlen))
+		return -1;
+	return (int)dstlen;
+}
+
+static inline int LZ4_decompress_safe_partial(const char *src, char *dst,
+					      int src_len, int target,
+					      int max_dst_len)
+{
+	size_t dstlen = min(target, max_dst_len);
+
+	if (lz4_decompress_unknownoutputsize((const unsigned char *)src, src_len,
+					     (unsigned char *)dst, &dstlen))
+		return -1;
+	return (int)dstlen;
+}
+
+
 #ifndef LZ4_DISTANCE_MAX	/* history window size */
 #define LZ4_DISTANCE_MAX 65535	/* set to maximum value by default */
 #endif
