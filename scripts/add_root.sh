@@ -808,7 +808,7 @@ void __init ksu_file_wrapper_init(void)
 open(os.path.join(D,"infra/file_wrapper.c"),"w").write(FW_49)
 print("file_wrapper.c rewritten for 4.9")
 # 3f) event_queue: __poll_t -> unsigned int, EPOLL* -> POLL*
-for _f in ["infra/event_queue.h", "infra/event_queue.c"]:
+for _f in ["infra/event_queue.h", "infra/event_queue.c", "sulog/fd.c"]:
     _p = os.path.join(D, _f)
     _c = open(_p).read()
     _c = _c.replace("__poll_t", "unsigned int")
