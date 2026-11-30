@@ -2404,6 +2404,54 @@ _c = _c.replace("struct selinux_policy *ksu_dup_sepolicy(struct selinux_policy *
 _c = _c.replace("void ksu_destroy_sepolicy(struct selinux_policy *orig);\n", "")
 open(_p, "w").write(_c)
 print("sepolicy.c / rules.c rewritten for 4.9")
+# 3p) dispatch.c: drop dead do_get_hook_mode/do_get_version_tag (structs missing in 43d8ce60 uapi)
+_p = os.path.join(D, "supercall/dispatch.c")
+_c = open(_p).read()
+_dead = """static int do_get_hook_mode(void __user *arg)
+{
+    struct ksu_get_hook_mode_cmd cmd = {0};
+
+#ifndef CONFIG_KSU_SUSFS
+#ifdef CONFIG_HAVE_SYSCALL_TRACEPOINTS
+    strscpy(cmd.mode, "Tracepoint", sizeof(cmd.mode));
+#else
+    strscpy(cmd.mode, "Kprobes", sizeof(cmd.mode));
+#endif
+#elif defined(CONFIG_HAVE_SYSCALL_TRACEPOINTS) || defined(CONFIG_KPROBES)
+    strscpy(cmd.mode, "Hybrid", sizeof(cmd.mode));
+#else
+    strscpy(cmd.mode, "Inline", sizeof(cmd.mode));
+#endif
+
+    if (copy_to_user(arg, &cmd, sizeof(cmd))) {
+        pr_err("get_hook_mode: copy_to_user failed\n");
+        return -EFAULT;
+    }
+
+    return 0;
+}
+
+static int do_get_version_tag(void __user *arg)
+{
+    struct ksu_get_version_tag_cmd cmd = {0};
+
+    strscpy(cmd.tag, KERNEL_SU_VERSION_TAG, sizeof(cmd.tag));
+
+    if (copy_to_user(arg, &cmd, sizeof(cmd))) {
+        pr_err("get_version_tag: copy_to_user failed\n");
+        return -EFAULT;
+    }
+
+    return 0;
+}
+
+"""
+if _dead in _c:
+    _c = _c.replace(_dead, "")
+    open(_p, "w").write(_c)
+    print("dispatch.c dead get_hook_mode/get_version_tag removed")
+else:
+    print("dispatch.c: dead block not found (check)")
 PY
 grep -q '#define KSU_SPOLICY_4_9' drivers/kernelsu/selinux/rules.c || echo "[+] sepolicy 4.9 rewrite installed"
 
