@@ -280,9 +280,9 @@ struct lrugen {
 	/* the birth time of each generation in jiffies */
 	unsigned long timestamps[MAX_NR_GENS];
 	/* the multigenerational lru lists */
-	struct list_head lists[MAX_NR_GENS][ANON_AND_FILE][__MAX_NR_ZONES];
+	struct list_head lists[MAX_NR_GENS][ANON_AND_FILE][MAX_NR_ZONES];
 	/* the sizes of the multigenerational lru lists in pages */
-	unsigned long sizes[MAX_NR_GENS][ANON_AND_FILE][__MAX_NR_ZONES];
+	unsigned long sizes[MAX_NR_GENS][ANON_AND_FILE][MAX_NR_ZONES];
 	/* the exponential moving average of refaulted */
 	unsigned long avg_refaulted[ANON_AND_FILE][MAX_NR_TIERS];
 	/* the exponential moving average of protected+evicted */
@@ -320,7 +320,7 @@ struct lru_gen_mm_walk {
 	/* the first mm_struct never walked before */
 	struct list_head *tail;
 	/* to wait for the last walker to finish */
-	struct wait_queue_head wait;
+	wait_queue_head_t wait;
 	/* bloom filters flip after each round of walk */
 	unsigned long *filters[NR_BLOOM_FILTERS];
 	/* page table stats for debugging */
@@ -342,7 +342,7 @@ struct mm_walk_args {
 	int node_id;
 	int swappiness;
 	int batch_size;
-	int nr_pages[MAX_NR_GENS][ANON_AND_FILE][__MAX_NR_ZONES];
+	int nr_pages[MAX_NR_GENS][ANON_AND_FILE][MAX_NR_ZONES];
 	int mm_stats[NR_MM_STATS];
 	bool use_filter;
 };
