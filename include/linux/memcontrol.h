@@ -363,6 +363,8 @@ static inline struct mem_cgroup *lruvec_memcg(struct lruvec *lruvec)
 	return mz->memcg;
 }
 
+#include <linux/vmstat.h>
+
 static inline void __mod_lruvec_state(struct lruvec *lruvec,
 				      enum node_stat_item idx, int val)
 {
@@ -975,8 +977,6 @@ static inline void memcg_kmem_update_page_stat(struct page *page,
 }
 #endif /* CONFIG_MEMCG && !CONFIG_SLOB */
 
-#endif /* _LINUX_MEMCONTROL_H */
-
 static inline bool mem_cgroup_below_low(struct mem_cgroup *memcg)
 {
 	return false;
@@ -986,3 +986,5 @@ static inline bool mem_cgroup_below_min(struct mem_cgroup *memcg)
 {
 	return false;
 }
+
+#endif /* _LINUX_MEMCONTROL_H */
