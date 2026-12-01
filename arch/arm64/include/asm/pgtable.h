@@ -25,6 +25,42 @@
 #include <asm/pgtable-prot.h>
 
 /*
+ * The p4d level is folded into the pgd level on arm64 (4-level tables).
+ */
+#define __PAGETABLE_P4D_FOLDED 1
+#define P4D_SHIFT		PGDIR_SHIFT
+#define PTRS_PER_P4D		1
+#define P4D_SIZE		(1UL << P4D_SHIFT)
+#define P4D_MASK		(~(P4D_SIZE - 1))
+
+static inline p4d_t *p4d_offset(pgd_t *pgd, unsigned long address)
+{
+	return (p4d_t *)pgd;
+}
+
+#define p4d_val(x)		(pgd_val((x).pgd))
+#define __p4d(x)		((p4d_t) { __pgd(x) })
+#define p4d_none(x)		(pgd_none((x).pgd))
+#define p4d_none_or_clear_bad(x)	({ WARN_ON(!p4d_none(x)); p4d_none(x); })
+#define p4d_clear(x)		(pgd_clear((pgd_t *)(x)))
+#define p4d_bad(x)		(0)
+#define p4d_present(x)		(1)
+#define p4d_ERROR(x)		p4d_val(x)
+#define p4d_populate(mm, p4d, pud)	do { } while (0)
+#define p4d_free(mm, x)		do { } while (0)
+#define p4d_free_tlb(tlb, x, a)	do { } while (0)
+#define p4d_addr_end(addr, end)	(end)
+#define p4d_leaf(x)		(0)
+
+#define pud_leaf(pud)		(0)
+#define pmd_leaf(pmd)		(0)
+#define pud_none_or_clear_bad(pud)	({ WARN_ON(!pud_none(pud)); pud_none(pud); })
+#define pmd_none_or_clear_bad(pmd)	({ WARN_ON(!pmd_none(pmd)); pmd_none(pmd); })
+#define set_p4d(p4dp, p4d)	set_pgd((pgd_t *)(p4dp), __pgd(p4d_val(p4d)))
+
+
+
+/*
  * VMALLOC range.
  *
  * VMALLOC_START: beginning of the kernel vmalloc space
@@ -547,7 +583,10 @@ static inline phys_addr_t pgd_page_paddr(pgd_t pgd)
 /* Find an entry in the frst-level page table. */
 #define pud_index(addr)		(((addr) >> PUD_SHIFT) & (PTRS_PER_PUD - 1))
 
-#define pud_offset_phys(dir, addr)	(pgd_page_paddr(*(dir)) + pud_index(addr) * sizeof(pud_t))
+static inline phys_addr_t pud_offset_phys(const void *dir, unsigned long addr)
+{
+	return pgd_page_paddr(*(const pgd_t *)dir) + pud_index(addr) * sizeof(pud_t);
+}
 #define pud_offset(dir, addr)		((pud_t *)__va(pud_offset_phys((dir), (addr))))
 
 #define pud_set_fixmap(addr)		((pud_t *)set_fixmap_offset(FIX_PUD, addr))
