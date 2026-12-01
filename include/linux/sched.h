@@ -794,6 +794,9 @@ struct signal_struct {
 	 */
 	unsigned int		is_child_subreaper:1;
 	unsigned int		has_child_subreaper:1;
+#ifdef CONFIG_LRU_GEN
+	unsigned			in_nonseq_fault:1;
+#endif
 
 	/* POSIX.1b Interval Timers */
 	int			posix_timer_id;
