@@ -363,7 +363,7 @@ static inline struct mem_cgroup *lruvec_memcg(struct lruvec *lruvec)
 	return mz->memcg;
 }
 
-#include <linux/vmstat.h>
+extern void __mod_node_page_state(struct pglist_data *, enum node_stat_item item, long);
 
 static inline void __mod_lruvec_state(struct lruvec *lruvec,
 				      enum node_stat_item idx, int val)
