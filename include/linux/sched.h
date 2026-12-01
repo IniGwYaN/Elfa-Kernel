@@ -794,9 +794,6 @@ struct signal_struct {
 	 */
 	unsigned int		is_child_subreaper:1;
 	unsigned int		has_child_subreaper:1;
-#ifdef CONFIG_LRU_GEN
-	unsigned			in_nonseq_fault:1;
-#endif
 
 	/* POSIX.1b Interval Timers */
 	int			posix_timer_id;
@@ -1860,6 +1857,7 @@ struct task_struct {
 	struct restart_block restart_block;
 
 	pid_t pid;
+	unsigned int in_nonseq_fault:1;
 	pid_t tgid;
 
 #ifdef CONFIG_CC_STACKPROTECTOR
