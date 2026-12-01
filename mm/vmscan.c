@@ -2405,7 +2405,7 @@ out:
  */
 static void shrink_lruvec(struct lruvec *lruvec, struct scan_control *sc);
 
-static void shrink_node_memcg(truct pglist_data *pgdat, struct mem_cgroup *memcg,
+static void shrink_node_memcg(struct pglist_data *pgdat, struct mem_cgroup *memcg,
 			      struct scan_control *sc, unsigned long *lru_pages)
 {
 	struct lruvec *lruvec = mem_cgroup_lruvec(pgdat, memcg);
