@@ -540,6 +540,22 @@ struct mm_struct {
 	atomic_long_t hugetlb_usage;
 #endif
 	struct work_struct async_put_work;
+#ifdef CONFIG_LRU_GEN
+	struct {
+		/* the node of a global or per-memcg mm_struct list */
+		struct list_head list;
+#ifdef CONFIG_MEMCG
+		/* points to the memcg of the owner task above */
+		struct mem_cgroup *memcg;
+#endif
+		/* whether this mm_struct has been used since the last walk */
+		nodemask_t nodes;
+#ifndef CONFIG_ARCH_WANT_BATCHED_UNMAP_TLB_FLUSH
+		/* the number of CPUs using this mm_struct */
+		atomic_t nr_cpus;
+#endif
+	} lrugen;
+#endif /* CONFIG_LRU_GEN */
 };
 
 static inline void mm_init_cpumask(struct mm_struct *mm)
