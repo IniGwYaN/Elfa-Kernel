@@ -60,7 +60,7 @@ static inline bool oom_task_origin(const struct task_struct *p)
 
 #ifdef CONFIG_MMU
 extern struct task_struct *oom_reaper_list;
-extern struct wait_queue_head oom_reaper_wait;
+extern wait_queue_head_t oom_reaper_wait;
 
 static inline bool oom_reaping_in_progress(void)
 {
