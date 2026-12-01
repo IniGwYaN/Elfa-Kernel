@@ -4,6 +4,9 @@
 #include <linux/huge_mm.h>
 #include <linux/swap.h>
 
+static inline bool lru_gen_add_page(struct page *page, struct lruvec *lruvec, bool reclaiming);
+static inline bool lru_gen_del_page(struct page *page, struct lruvec *lruvec, bool reclaiming);
+
 /**
  * page_is_file_cache - should the page be on a file LRU or anon LRU?
  * @page: the page to test
