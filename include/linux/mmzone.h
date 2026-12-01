@@ -281,6 +281,13 @@ struct lrugen {
 	bool enabled[ANON_AND_FILE];
 };
 
+struct lru_gen_mm_list {
+	/* a global or per-memcg mm_struct list */
+	struct list_head fifo;
+	/* protects the list above */
+	spinlock_t lock;
+};
+
 #define MIN_BATCH_SIZE		64
 #define MAX_BATCH_SIZE		8192
 

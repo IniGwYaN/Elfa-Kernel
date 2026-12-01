@@ -49,6 +49,12 @@
 #include <linux/dax.h>
 #include <linux/psi.h>
 
+#include <linux/memory.h>
+#include <linux/pagewalk.h>
+#include <linux/shmem_fs.h>
+#include <linux/ctype.h>
+#include <linux/debugfs.h>
+
 #include <asm/tlbflush.h>
 #include <asm/div64.h>
 
@@ -715,6 +721,8 @@ static int __remove_mapping(struct address_space *mapping, struct page *page,
 
 	if (PageSwapCache(page)) {
 		swp_entry_t swap = { .val = page_private(page) };
+
+		/* get a shadow entry before page_memcg() is cleared */
 		mem_cgroup_swapout(page, swap);
 		__delete_from_swap_cache(page);
 		spin_unlock_irqrestore(&mapping->tree_lock, flags);
@@ -3156,6 +3164,11 @@ static void age_active_anon(struct pglist_data *pgdat,
 
 	if (!total_swap_pages)
 		return;
+
+	if (lru_gen_enabled()) {
+		lru_gen_age_node(pgdat, sc);
+		return;
+	}
 
 	memcg = mem_cgroup_iter(NULL, NULL, NULL);
 	do {

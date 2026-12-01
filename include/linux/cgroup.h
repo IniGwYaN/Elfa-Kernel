@@ -425,9 +425,21 @@ extern spinlock_t css_set_lock;
 		lockdep_is_held(&css_set_lock) ||			\
 		((task)->flags & PF_EXITING) || (__c))
 #else
-#define task_css_set_check(task, __c)					\
+#define task_css_set_check(task, __c)				\
 	rcu_dereference((task)->cgroups)
 #endif
+
+extern struct mutex cgroup_mutex;
+
+static inline void cgroup_lock(void)
+{
+	mutex_lock(&cgroup_mutex);
+}
+
+static inline void cgroup_unlock(void)
+{
+	mutex_unlock(&cgroup_mutex);
+}
 
 /**
  * task_css_check - obtain css for (task, subsys) w/ extra access conds
