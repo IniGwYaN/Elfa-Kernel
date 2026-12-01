@@ -90,6 +90,9 @@
 
 #include "sched.h"
 #include "walt.h"
+#ifdef CONFIG_SCHED_BORE
+#include <linux/sched/bore.h>
+#endif /* CONFIG_SCHED_BORE */
 #include "../workqueue_internal.h"
 #include "../smpboot.h"
 #include "../time/tick-internal.h"
@@ -742,7 +745,11 @@ int tg_nop(struct task_group *tg, void *data)
 
 static void set_load_weight(struct task_struct *p)
 {
+#ifdef CONFIG_SCHED_BORE
+	int prio = effective_prio_bore(p);
+#else /* !CONFIG_SCHED_BORE */
 	int prio = p->static_prio - MAX_RT_PRIO;
+#endif /* CONFIG_SCHED_BORE */
 	struct load_weight *load = &p->se.load;
 
 	/*
@@ -2327,6 +2334,11 @@ static void __sched_fork(unsigned long clone_flags, struct task_struct *p)
 	p->se.vruntime			= 0;
 	p->last_sleep_ts		= 0;
 	p->last_cpu_selected_ts		= 0;
+
+
+#ifdef CONFIG_SCHED_BORE
+	reset_task_bore(p);
+#endif // CONFIG_SCHED_BORE
 
 	INIT_LIST_HEAD(&p->se.group_node);
 
@@ -8233,6 +8245,9 @@ void __init sched_init(void)
 		init_waitqueue_head(bit_wait_table + i);
 
 	sched_boost_parse_dt();
+#ifdef CONFIG_SCHED_BORE
+	sched_init_bore();
+#endif // CONFIG_SCHED_BORE
 	init_clusters();
 
 #ifdef CONFIG_FAIR_GROUP_SCHED
