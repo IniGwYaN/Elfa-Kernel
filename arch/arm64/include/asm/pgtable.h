@@ -33,11 +33,6 @@
 #define P4D_SIZE		(1UL << P4D_SHIFT)
 #define P4D_MASK		(~(P4D_SIZE - 1))
 
-static inline p4d_t *p4d_offset(pgd_t *pgd, unsigned long address)
-{
-	return (p4d_t *)pgd;
-}
-
 #define p4d_val(x)		(pgd_val((x).pgd))
 #define __p4d(x)		((p4d_t) { __pgd(x) })
 #define p4d_none(x)		(pgd_none((x).pgd))
@@ -73,6 +68,12 @@ static inline p4d_t *p4d_offset(pgd_t *pgd, unsigned long address)
 #define FIRST_USER_ADDRESS	0UL
 
 #ifndef __ASSEMBLY__
+
+static inline p4d_t *p4d_offset(pgd_t *pgd, unsigned long address)
+{
+	return (p4d_t *)pgd;
+}
+
 
 #include <asm/fixmap.h>
 #include <linux/mmdebug.h>
