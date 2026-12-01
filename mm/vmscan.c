@@ -3340,6 +3340,25 @@ contended:
 	} while (err == -EAGAIN && args->next_addr && !mm_is_oom_victim(mm));
 }
 
+static inline void set_task_reclaim_state(struct task_struct *task,
+				       struct reclaim_state *rs)
+{
+	task->reclaim_state = rs;
+}
+
+static inline unsigned int memalloc_noreclaim_save(void)
+{
+	unsigned int flags = current->flags & PF_MEMALLOC;
+	current->flags |= PF_MEMALLOC;
+	return flags;
+}
+
+static inline void memalloc_noreclaim_restore(unsigned int flags)
+{
+	current->flags &= ~PF_MEMALLOC;
+	current->flags |= flags;
+}
+
 static struct mm_walk_args *alloc_mm_walk_args(void)
 {
 	if (!current->reclaim_state || !current->reclaim_state->mm_walk_args)

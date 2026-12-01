@@ -10,6 +10,19 @@
 #include <linux/rwsem.h>
 #include <linux/memcontrol.h>
 
+struct page_vma_mapped_walk {
+	struct page *page;
+	struct vm_area_struct *vma;
+	unsigned long address;
+	pmd_t *pmd;
+	pte_t *pte;
+	spinlock_t *ptl;
+	unsigned int flags;
+};
+
+bool page_vma_mapped_walk(struct page_vma_mapped_walk *pvmw);
+
+
 extern int isolate_lru_page(struct page *page);
 extern void putback_lru_page(struct page *page);
 extern unsigned long reclaim_pages_from_list(struct list_head *page_list,
