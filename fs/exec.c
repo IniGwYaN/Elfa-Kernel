@@ -1041,6 +1041,8 @@ static int exec_mmap(struct mm_struct *mm)
 	active_mm = tsk->active_mm;
 	tsk->mm = mm;
 	tsk->active_mm = mm;
+	if (IS_ENABLED(CONFIG_LRU_GEN) && old_mm)
+		lru_gen_switch_mm(old_mm, mm);
 	activate_mm(active_mm, mm);
 	tsk->mm->vmacache_seqnum = 0;
 	vmacache_flush(tsk);
@@ -1051,6 +1053,8 @@ static int exec_mmap(struct mm_struct *mm)
 		setmax_mm_hiwater_rss(&tsk->signal->maxrss, old_mm);
 		mm_update_next_owner(old_mm);
 		mmput(old_mm);
+		if (IS_ENABLED(CONFIG_LRU_GEN))
+			lru_gen_del_mm(old_mm);
 		return 0;
 	}
 	mmdrop(active_mm);
