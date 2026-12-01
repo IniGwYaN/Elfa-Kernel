@@ -54,8 +54,6 @@ static inline p4d_t *p4d_offset(pgd_t *pgd, unsigned long address)
 
 #define pud_leaf(pud)		(0)
 #define pmd_leaf(pmd)		(0)
-#define pud_none_or_clear_bad(pud)	({ WARN_ON(!pud_none(pud)); pud_none(pud); })
-#define pmd_none_or_clear_bad(pmd)	({ WARN_ON(!pmd_none(pmd)); pmd_none(pmd); })
 #define set_p4d(p4dp, p4d)	set_pgd((pgd_t *)(p4dp), __pgd(p4d_val(p4d)))
 
 
