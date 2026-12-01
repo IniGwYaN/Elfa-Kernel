@@ -344,6 +344,9 @@ struct mm_walk_args {
 	bool use_filter;
 };
 
+struct mem_cgroup;
+struct page_vma_mapped_walk;
+
 void lru_gen_init_state(struct mem_cgroup *memcg, struct lruvec *lruvec);
 void lru_gen_change_state(bool enable, bool main, bool swap);
 void lru_gen_look_around(struct page_vma_mapped_walk *pvmw);
