@@ -2403,7 +2403,9 @@ out:
 /*
  * This is a basic per-node page freer.  Used by both kswapd and direct reclaim.
  */
-static void shrink_node_memcg(struct pglist_data *pgdat, struct mem_cgroup *memcg,
+static void shrink_lruvec(struct lruvec *lruvec, struct scan_control *sc);
+
+static void shrink_node_memcg(truct pglist_data *pgdat, struct mem_cgroup *memcg,
 			      struct scan_control *sc, unsigned long *lru_pages)
 {
 	struct lruvec *lruvec = mem_cgroup_lruvec(pgdat, memcg);
@@ -2949,7 +2951,7 @@ static void reset_batch_size(struct lruvec *lruvec, struct mm_walk_args *args)
 	}
 }
 
-static int should_skip_vma(unsigned long start, unsigned long end, struct mm_walk *walk)
+static int should_skip_vma(unsigned long start, unsigned long end, struct lrugen_mm_walk *walk)
 {
 	struct address_space *mapping;
 	struct vm_area_struct *vma = walk->vma;
@@ -2977,7 +2979,7 @@ static int should_skip_vma(unsigned long start, unsigned long end, struct mm_wal
  * returning back to the PGD table for each of such VMAs, we finish at least an
  * entire PMD table and therefore avoid many zigzags.
  */
-static bool get_next_vma(struct mm_walk *walk, unsigned long mask, unsigned long size,
+static bool get_next_vma(struct lrugen_mm_walk *walk, unsigned long mask, unsigned long size,
 			 unsigned long *start, unsigned long *end)
 {
 	unsigned long next = round_up(*end, size);
@@ -3012,7 +3014,7 @@ static bool get_next_vma(struct mm_walk *walk, unsigned long mask, unsigned long
 }
 
 static bool walk_pte_range(pmd_t *pmd, unsigned long start, unsigned long end,
-			   struct mm_walk *walk)
+			   struct lrugen_mm_walk *walk)
 {
 	int i;
 	pte_t *pte;
@@ -3088,7 +3090,7 @@ restart:
  */
 #if defined(CONFIG_TRANSPARENT_HUGEPAGE) || defined(CONFIG_ARCH_HAS_NONLEAF_PMD_YOUNG)
 static void walk_pmd_range_locked(pud_t *pud, unsigned long start, int offset,
-				  struct vm_area_struct *vma, struct mm_walk *walk)
+				  struct vm_area_struct *vma, struct lrugen_mm_walk *walk)
 {
 	int i;
 	pmd_t *pmd;
@@ -3154,13 +3156,13 @@ static void walk_pmd_range_locked(pud_t *pud, unsigned long start, int offset,
 }
 #else
 static void walk_pmd_range_locked(pud_t *pud, unsigned long start, int offset,
-				  struct vm_area_struct *vma, struct mm_walk *walk)
+				  struct vm_area_struct *vma, struct lrugen_mm_walk *walk)
 {
 }
 #endif
 
 static void walk_pmd_range(pud_t *pud, unsigned long start, unsigned long end,
-			   struct mm_walk *walk)
+			   struct lrugen_mm_walk *walk)
 {
 	int i;
 	pmd_t *pmd;
@@ -3260,7 +3262,7 @@ restart:
 }
 
 static int walk_pud_range(p4d_t *p4d, unsigned long start, unsigned long end,
-			  struct mm_walk *walk)
+			  struct lrugen_mm_walk *walk)
 {
 	int i;
 	pud_t *pud;
@@ -3324,7 +3326,7 @@ static void walk_mm(struct lruvec *lruvec, struct mm_struct *mm, struct mm_walk_
 		if (!mmap_read_trylock(mm))
 			goto contended;
 
-		err = walk_page_range(mm, start, end, &mm_walk_ops, args);
+		err = lrugen_walk_page_range(mm, start, end, &mm_walk_ops, args);
 
 		mmap_read_unlock(mm);
 
@@ -4892,6 +4894,17 @@ static void lru_gen_shrink_lruvec(struct lruvec *lruvec, struct scan_control *sc
 
 #endif /* CONFIG_LRU_GEN */
 
+static inline bool cgroup_reclaim(struct scan_control *sc)
+{
+	return sc->target_mem_cgroup;
+}
+
+static inline bool can_age_anon_pages(struct pglist_data *pgdat,
+				      struct scan_control *sc)
+{
+	return false;
+}
+
 static void shrink_lruvec(struct lruvec *lruvec, struct scan_control *sc)
 {
 	unsigned long nr[NR_LRU_LISTS];
@@ -4908,7 +4921,7 @@ static void shrink_lruvec(struct lruvec *lruvec, struct scan_control *sc)
 		return;
 	}
 
-	get_scan_count(lruvec, sc, nr);
+	get_scan_count(lruvec, sc->target_mem_cgroup, sc, nr, targets);
 
 	/* Record the original scan target for proportional adjustments later */
 	memcpy(targets, nr, sizeof(nr));
@@ -5007,7 +5020,7 @@ static void shrink_lruvec(struct lruvec *lruvec, struct scan_control *sc)
 	 * rebalance the anon lru active/inactive ratio.
 	 */
 	if (can_age_anon_pages(lruvec_pgdat(lruvec), sc) &&
-	    inactive_is_low(lruvec, LRU_INACTIVE_ANON))
+	    inactive_list_is_low(lruvec, false, sc))
 		shrink_active_list(SWAP_CLUSTER_MAX, lruvec,
 				   sc, LRU_ACTIVE_ANON);
 }
@@ -5031,9 +5044,13 @@ static bool in_reclaim_compaction(struct scan_control *sc)
  * It will give up earlier than that if there is difficulty reclaiming pages.
  */
 static inline bool should_continue_reclaim(struct pglist_data *pgdat,
-					unsigned long nr_reclaimed,
-					struct scan_control *sc)
+				unsigned long nr_reclaimed,
+				unsigned long nr_scanned,
+				struct scan_control *sc)
 {
+	if (!nr_scanned)
+		return false;
+
 	unsigned long pages_for_compaction;
 	unsigned long inactive_lru_pages;
 	int z;
