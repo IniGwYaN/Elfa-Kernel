@@ -245,12 +245,15 @@ struct zone_reclaim_stat {
 #define LRU_REFS_MASK		((BIT(LRU_REFS_WIDTH) - 1) << LRU_REFS_PGOFF)
 
 struct lruvec;
+
+
+
+struct mem_cgroup;
 struct page_vma_mapped_walk;
 
 #ifdef CONFIG_LRU_GEN
 
 #define ANON_AND_FILE	2
-
 /*
  * For each lruvec, evictable pages are divided into multiple generations. The
  * youngest and the oldest generation numbers, AKA max_seq and min_seq, are
@@ -343,9 +346,6 @@ struct mm_walk_args {
 	int mm_stats[NR_MM_STATS];
 	bool use_filter;
 };
-
-struct mem_cgroup;
-struct page_vma_mapped_walk;
 
 void lru_gen_init_state(struct mem_cgroup *memcg, struct lruvec *lruvec);
 void lru_gen_change_state(bool enable, bool main, bool swap);
