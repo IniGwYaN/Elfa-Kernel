@@ -10,7 +10,7 @@
 #include <linux/pagewalk.h>
 
 static int walk_pte_range_inner(pte_t *pte, unsigned long addr,
-				unsigned long end, struct mm_walk *walk)
+				unsigned long end, struct lrugen_mm_walk *walk)
 {
 	const struct mm_walk_ops *ops = walk->ops;
 
@@ -27,7 +27,7 @@ static int walk_pte_range_inner(pte_t *pte, unsigned long addr,
 }
 
 static int walk_pte_range(pmd_t *pmd, unsigned long addr, unsigned long end,
-			  struct mm_walk *walk)
+			  struct lrugen_mm_walk *walk)
 {
 	pte_t *pte;
 	int err = 0;
@@ -51,7 +51,7 @@ static int walk_pte_range(pmd_t *pmd, unsigned long addr, unsigned long end,
 }
 
 static int walk_pmd_range(pud_t *pud, unsigned long addr, unsigned long end,
-			  struct mm_walk *walk)
+			  struct lrugen_mm_walk *walk)
 {
 	pmd_t *pmd;
 	unsigned long next;
@@ -92,7 +92,7 @@ static int walk_pmd_range(pud_t *pud, unsigned long addr, unsigned long end,
 }
 
 static int walk_pud_range(p4d_t *p4d, unsigned long addr, unsigned long end,
-			  struct mm_walk *walk)
+			  struct lrugen_mm_walk *walk)
 {
 	pud_t *pud;
 	unsigned long next;
@@ -133,7 +133,7 @@ static int walk_pud_range(p4d_t *p4d, unsigned long addr, unsigned long end,
 }
 
 static int walk_p4d_range(pgd_t *pgd, unsigned long addr, unsigned long end,
-			  struct mm_walk *walk)
+			  struct lrugen_mm_walk *walk)
 {
 	p4d_t *p4d;
 	unsigned long next;
@@ -174,7 +174,7 @@ static int walk_p4d_range(pgd_t *pgd, unsigned long addr, unsigned long end,
 }
 
 static int walk_pgd_range(unsigned long addr, unsigned long end,
-			  struct mm_walk *walk)
+			  struct lrugen_mm_walk *walk)
 {
 	pgd_t *pgd;
 	unsigned long next;
@@ -206,7 +206,7 @@ static int walk_pgd_range(unsigned long addr, unsigned long end,
 }
 
 static int walk_hugetlb_range_mglru(unsigned long addr, unsigned long end,
-				    struct mm_walk *walk)
+				    struct lrugen_mm_walk *walk)
 {
 	struct vm_area_struct *vma = walk->vma;
 	struct hstate *h = hstate_vma(vma);
@@ -232,7 +232,7 @@ static int walk_hugetlb_range_mglru(unsigned long addr, unsigned long end,
 }
 
 static int walk_page_range_test(unsigned long start, unsigned long end,
-				struct mm_walk *walk)
+				struct lrugen_mm_walk *walk)
 {
 	const struct mm_walk_ops *ops = walk->ops;
 	int err;
@@ -248,7 +248,7 @@ static int walk_page_range_test(unsigned long start, unsigned long end,
 }
 
 static int __walk_page_range_mglru(unsigned long start, unsigned long end,
-				   struct mm_walk *walk)
+				   struct lrugen_mm_walk *walk)
 {
 	int err = 0;
 	struct vm_area_struct *vma = walk->vma;
@@ -263,14 +263,14 @@ static int __walk_page_range_mglru(unsigned long start, unsigned long end,
 	return err;
 }
 
-int walk_page_range(struct mm_struct *mm, unsigned long start,
+int lrugen_walk_page_range(struct mm_struct *mm, unsigned long start,
 		    unsigned long end, const struct mm_walk_ops *ops,
 		    void *private)
 {
 	int err = 0;
 	unsigned long next;
 	struct vm_area_struct *vma;
-	struct mm_walk walk = {
+	struct lrugen_mm_walk walk = {
 		.ops		= ops,
 		.mm		= mm,
 		.private	= private,
@@ -328,7 +328,7 @@ int walk_page_range_novma(struct mm_struct *mm, unsigned long start,
 			  unsigned long end, const struct mm_walk_ops *ops,
 			  pgd_t *pgd, void *private)
 {
-	struct mm_walk walk = {
+	struct lrugen_mm_walk walk = {
 		.ops		= ops,
 		.mm		= mm,
 		.pgd		= pgd,
@@ -340,10 +340,10 @@ int walk_page_range_novma(struct mm_struct *mm, unsigned long start,
 	return 0;
 }
 
-int walk_page_vma(struct vm_area_struct *vma, const struct mm_walk_ops *ops,
+int lrugen_walk_page_vma(struct vm_area_struct *vma, const struct mm_walk_ops *ops,
 		  void *private)
 {
-	struct mm_walk walk = {
+	struct lrugen_mm_walk walk = {
 		.ops		= ops,
 		.mm		= vma->vm_mm,
 		.vma		= vma,

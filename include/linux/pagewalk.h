@@ -4,10 +4,10 @@
 
 #include <linux/mm.h>
 
-struct mm_walk;
+struct lrugen_mm_walk;
 
 /**
- * struct mm_walk_ops - callbacks for walk_page_range
+ * struct mm_walk_ops - callbacks for lrugen_walk_page_range
  * @pgd_entry:	if set, called for each non-empty PGD (top-level) entry
  * @p4d_entry:	if set, called for each non-empty P4D entry
  * @pud_entry:	if set, called for each non-empty PUD entry
@@ -36,25 +36,25 @@ struct mm_walk;
  */
 struct mm_walk_ops {
 	int (*pgd_entry)(pgd_t *pgd, unsigned long addr,
-			 unsigned long next, struct mm_walk *walk);
+			 unsigned long next, struct lrugen_mm_walk *walk);
 	int (*p4d_entry)(p4d_t *p4d, unsigned long addr,
-			 unsigned long next, struct mm_walk *walk);
+			 unsigned long next, struct lrugen_mm_walk *walk);
 	int (*pud_entry)(pud_t *pud, unsigned long addr,
-			 unsigned long next, struct mm_walk *walk);
+			 unsigned long next, struct lrugen_mm_walk *walk);
 	int (*pmd_entry)(pmd_t *pmd, unsigned long addr,
-			 unsigned long next, struct mm_walk *walk);
+			 unsigned long next, struct lrugen_mm_walk *walk);
 	int (*pte_entry)(pte_t *pte, unsigned long addr,
-			 unsigned long next, struct mm_walk *walk);
+			 unsigned long next, struct lrugen_mm_walk *walk);
 	int (*pte_hole)(unsigned long addr, unsigned long next, int depth,
-			struct mm_walk *walk);
+			struct lrugen_mm_walk *walk);
 	int (*hugetlb_entry)(pte_t *pte, unsigned long hmask,
 			     unsigned long addr, unsigned long next,
-			     struct mm_walk *walk);
+			     struct lrugen_mm_walk *walk);
 	int (*test_walk)(unsigned long addr, unsigned long next,
-			 struct mm_walk *walk);
+			 struct lrugen_mm_walk *walk);
 	int (*pre_vma)(unsigned long start, unsigned long end,
-		       struct mm_walk *walk);
-	void (*post_vma)(struct mm_walk *walk);
+		       struct lrugen_mm_walk *walk);
+	void (*post_vma)(struct lrugen_mm_walk *walk);
 };
 
 /**
@@ -71,7 +71,7 @@ enum page_walk_action {
 };
 
 /**
- * struct mm_walk - walk_page_range data
+ * struct lrugen_mm_walk - lrugen_walk_page_range data
  * @ops:	operation to call during the walk
  * @mm:	mm_struct representing the target process of page table walk
  * @pgd:	pointer to PGD; only valid with no_vma (otherwise set to NULL)
@@ -80,7 +80,7 @@ enum page_walk_action {
  * @no_vma:	walk ignoring vmas (vma will always be NULL)
  * @private:	private data for callbacks' usage
  */
-struct mm_walk {
+struct lrugen_mm_walk {
 	const struct mm_walk_ops *ops;
 	struct mm_struct *mm;
 	pgd_t *pgd;
@@ -90,14 +90,14 @@ struct mm_walk {
 	void *private;
 };
 
-int walk_page_range(struct mm_struct *mm, unsigned long start,
+int lrugen_walk_page_range(struct mm_struct *mm, unsigned long start,
 		unsigned long end, const struct mm_walk_ops *ops,
 		void *private);
 int walk_page_range_novma(struct mm_struct *mm, unsigned long start,
 			  unsigned long end, const struct mm_walk_ops *ops,
 			  pgd_t *pgd,
 			  void *private);
-int walk_page_vma(struct vm_area_struct *vma, const struct mm_walk_ops *ops,
+int lrugen_walk_page_vma(struct vm_area_struct *vma, const struct mm_walk_ops *ops,
 		void *private);
 
 #endif /* _LINUX_PAGEWALK_H */
