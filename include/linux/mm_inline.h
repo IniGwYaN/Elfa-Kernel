@@ -320,37 +320,3 @@ static __always_inline enum lru_list page_lru(struct page *page)
 #define lru_to_page(head) (list_entry((head)->prev, struct page, lru))
 
 #endif
-
-#ifdef CONFIG_LRU_GEN
-static inline void task_enter_nonseq_fault(void)
-{
-	WARN_ON(current->in_nonseq_fault);
-
-	current->in_nonseq_fault = 1;
-}
-
-static inline void task_exit_nonseq_fault(void)
-{
-	WARN_ON(!current->in_nonseq_fault);
-
-	current->in_nonseq_fault = 0;
-}
-
-static inline bool task_in_nonseq_fault(void)
-{
-	return current->in_nonseq_fault;
-}
-#else
-static inline void task_enter_nonseq_fault(void)
-{
-}
-
-static inline void task_exit_nonseq_fault(void)
-{
-}
-
-static inline bool task_in_nonseq_fault(void)
-{
-	return false;
-}
-#endif /* CONFIG_LRU_GEN */
