@@ -35,7 +35,7 @@
 
 #define p4d_val(x)		(pgd_val((x).pgd))
 #define __p4d(x)		((p4d_t) { __pgd(x) })
-#define p4d_none(x)		(pgd_none((x).pgd))
+#define p4d_none(x)		(!pgd_val((x).pgd))
 #define p4d_none_or_clear_bad(x)	({ WARN_ON(!p4d_none(x)); p4d_none(x); })
 #define p4d_clear(x)		(pgd_clear((pgd_t *)(x)))
 #define p4d_bad(x)		(0)
