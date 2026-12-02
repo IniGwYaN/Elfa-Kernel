@@ -352,11 +352,6 @@ out:
 		lruvec->pgdat = pgdat;
 	return lruvec;
 }
-static inline struct mem_cgroup *page_memcg(struct page *page)
-{
-	return page->mem_cgroup;
-}
-
 static inline struct mem_cgroup *lruvec_memcg(struct lruvec *lruvec)
 {
 	struct mem_cgroup_per_node *mz;
