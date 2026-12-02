@@ -1041,8 +1041,11 @@ static int exec_mmap(struct mm_struct *mm)
 	active_mm = tsk->active_mm;
 	tsk->mm = mm;
 	tsk->active_mm = mm;
-	if (IS_ENABLED(CONFIG_LRU_GEN) && old_mm)
-		lru_gen_switch_mm(old_mm, mm);
+	if (IS_ENABLED(CONFIG_LRU_GEN)) {
+		/* the new mm was never forked, so it is not on any MGLRU list yet */
+		lru_gen_add_mm(mm);
+		lru_gen_switch_mm(active_mm, mm);
+	}
 	activate_mm(active_mm, mm);
 	tsk->mm->vmacache_seqnum = 0;
 	vmacache_flush(tsk);
