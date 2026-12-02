@@ -954,11 +954,6 @@ static int page_referenced_one(struct page *page, struct vm_area_struct *vma,
 			.ptl = ptl,
 		};
 
-		if (lru_gen_enabled() && pte_young(*pte) &&
-		    !(vma->vm_flags & VM_SEQ_READ)) {
-			lru_gen_look_around(&pvmw);
-			referenced++;
-		}
 
 		if (ptep_clear_flush_young_notify(vma, address, pte)) {
 			/*
