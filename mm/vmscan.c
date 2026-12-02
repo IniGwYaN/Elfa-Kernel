@@ -2458,7 +2458,7 @@ static struct lruvec *get_lruvec(int nid, struct mem_cgroup *memcg)
 	if (memcg)
 		return &memcg->nodeinfo[nid]->lruvec;
 #endif
-	return pgdat ? &pgdat->__lruvec : NULL;
+	return pgdat ? &pgdat->lruvec : NULL;
 }
 static int get_nr_gens(struct lruvec *lruvec, int type)
 {
@@ -2485,7 +2485,10 @@ static struct lru_gen_mm_list *get_mm_list(struct mem_cgroup *memcg)
 		return &memcg->mm_list;
 #endif
 	return &mm_list;
+}
+
 void lru_gen_add_mm(struct mm_struct *mm)
+{
 	int nid;
 	struct mem_cgroup *memcg = get_mem_cgroup_from_mm(mm);
 	struct lru_gen_mm_list *mm_list = get_mm_list(memcg);
@@ -2509,7 +2512,10 @@ void lru_gen_add_mm(struct mm_struct *mm)
 	}
 
 	spin_unlock(&mm_list->lock);
+}
+
 void lru_gen_del_mm(struct mm_struct *mm)
+{
 	int nid;
 	struct lru_gen_mm_list *mm_list;
 	struct mem_cgroup *memcg = NULL;
