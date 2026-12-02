@@ -98,7 +98,7 @@ static int walk_pud_range(p4d_t *p4d, unsigned long addr, unsigned long end,
 	unsigned long next;
 	int err = 0;
 
-	pud = pud_offset(p4d, addr);
+	pud = pud_offset((pgd_t *)p4d, addr);
 	do {
 		next = pud_addr_end(addr, end);
 		if (pud_none(*pud) || !walk->vma) {
@@ -203,6 +203,12 @@ static int walk_pgd_range(unsigned long addr, unsigned long end,
 	} while (pgd++, addr = next, addr != end);
 
 	return err;
+}
+
+static inline unsigned long hugetlb_entry_end(struct hstate *h, unsigned long addr, unsigned long end)
+{
+	unsigned long boundary = (addr & huge_page_mask(h)) + huge_page_size(h);
+	return boundary < end ? boundary : end;
 }
 
 static int walk_hugetlb_range_mglru(unsigned long addr, unsigned long end,
