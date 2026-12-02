@@ -244,6 +244,11 @@ int vm_workingset_protection_bool_handler(struct ctl_table *table, int write,
 	return 0;
 }
 
+static int sysctl_workingset_protection = 0;
+static int sysctl_anon_min_ratio = 0;
+static int sysctl_clean_low_ratio = 0;
+static int sysctl_clean_min_ratio = 0;
+
 static void prepare_workingset_protection(pg_data_t *pgdat,
 		struct scan_control *sc)
 {

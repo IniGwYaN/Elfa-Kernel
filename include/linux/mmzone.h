@@ -254,6 +254,12 @@ struct page_vma_mapped_walk;
 #ifdef CONFIG_LRU_GEN
 
 #define ANON_AND_FILE	2
+
+/* the two MGLRU types; aged independently */
+enum {
+	LRU_GEN_ANON = 0,
+	LRU_GEN_FILE
+};
 /*
  * For each lruvec, evictable pages are divided into multiple generations. The
  * youngest and the oldest generation numbers, AKA max_seq and min_seq, are
@@ -334,7 +340,9 @@ struct lru_gen_mm_walk {
 
 struct mm_walk_args {
 	struct mem_cgroup *memcg;
-	unsigned long max_seq;
+	unsigned long max_seq[ANON_AND_FILE];
+	/* which type is being aged (LRU_GEN_ANON or LRU_GEN_FILE) */
+	int aging_type;
 	unsigned long start_pfn;
 	unsigned long end_pfn;
 	unsigned long next_addr;
