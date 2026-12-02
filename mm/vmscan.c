@@ -3903,6 +3903,12 @@ static bool isolate_page(struct page *page, struct lruvec *lruvec, struct scan_c
 	success = lru_gen_del_page(page, lruvec, true);
 	VM_BUG_ON_PAGE(!success, page);
 
+	/* kalau del gagal (gen mask kosong), jangan double-add ke output */
+	if (!success) {
+		put_page(page);
+		return false;
+	}
+
 	return true;
 }
 

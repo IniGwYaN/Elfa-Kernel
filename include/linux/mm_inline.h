@@ -238,9 +238,11 @@ static inline bool lru_gen_add_page(struct page *page, struct lruvec *lruvec, bo
 	else
 		gen = lru_gen_from_seq(lrugen->min_seq[type]);
 
+	if (READ_ONCE(page->flags) & LRU_GEN_MASK)
+		return false;
+
 	do {
 		new_flags = old_flags = READ_ONCE(page->flags);
-		VM_BUG_ON_PAGE(new_flags & LRU_GEN_MASK, page);
 
 		new_flags &= ~(LRU_GEN_MASK | BIT(PG_active));
 		new_flags |= (gen + 1UL) << LRU_GEN_PGOFF;
