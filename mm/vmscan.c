@@ -3276,8 +3276,12 @@ restart:
 
 static inline pud_t *lrugen_pud_offset(p4d_t *p4d, unsigned long addr)
 {
-	return pud_offset(&p4d->pgd, addr);
+	return pud_offset((pgd_t *)p4d, addr);
 }
+
+#ifndef pud_index
+#define pud_index(addr) (((addr) >> PUD_SHIFT) & (PTRS_PER_PUD - 1))
+#endif
 
 static int walk_pud_range(p4d_t *p4d, unsigned long start, unsigned long end,
 			  struct lrugen_mm_walk *walk)
@@ -3602,7 +3606,7 @@ static bool try_to_inc_max_seq(struct lruvec *lruvec, struct scan_control *sc, i
 	if (wq_has_sleeper(&lruvec->mm_walk.wait))
 		wake_up_all(&lruvec->mm_walk.wait);
 
-	wakeup_flusher_threads(0);
+	wakeup_flusher_threads(0, WB_REASON_VMSCAN);
 
 	return true;
 }
@@ -4095,7 +4099,6 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 	LIST_HEAD(list);
 	struct page *page;
 	enum vm_event_item item;
-	struct reclaim_stat stat;
 	struct mm_walk_args *args;
 	struct mem_cgroup *memcg = lruvec_memcg(lruvec);
 	struct pglist_data *pgdat = lruvec_pgdat(lruvec);
@@ -4521,6 +4524,10 @@ static void lru_gen_seq_stop(struct seq_file *m, void *v)
 	m->private = NULL;
 }
 
+#ifndef CONFIG_NUMA
+#define next_memory_node(nid) MAX_NUMNODES
+#endif
+
 static void *lru_gen_seq_next(struct seq_file *m, void *v, loff_t *pos)
 {
 	int nid = lruvec_pgdat(v)->node_id;
@@ -4770,14 +4777,14 @@ static ssize_t lru_gen_seq_write(struct file *file, const char __user *src,
 	next = buf;
 	next[len] = '\0';
 
-	sc.reclaim_state.mm_walk_args = alloc_mm_walk_args();
-	if (!sc.reclaim_state.mm_walk_args) {
+	sc.reclaim_state->mm_walk_args = alloc_mm_walk_args();
+	if (!sc.reclaim_state->mm_walk_args) {
 		kvfree(buf);
 		return -ENOMEM;
 	}
 
 	flags = memalloc_noreclaim_save();
-	set_task_reclaim_state(current, &sc.reclaim_state);
+	set_task_reclaim_state(current, sc.reclaim_state);
 
 	while ((cur = strsep(&next, ",;\n"))) {
 		int n;
@@ -4808,7 +4815,7 @@ static ssize_t lru_gen_seq_write(struct file *file, const char __user *src,
 	set_task_reclaim_state(current, NULL);
 	memalloc_noreclaim_restore(flags);
 
-	free_mm_walk_args(sc.reclaim_state.mm_walk_args);
+	free_mm_walk_args(sc.reclaim_state->mm_walk_args);
 	kvfree(buf);
 
 	return err ? : len;
