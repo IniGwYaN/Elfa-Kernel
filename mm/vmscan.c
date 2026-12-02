@@ -2964,6 +2964,11 @@ static void reset_batch_size(struct lruvec *lruvec, struct mm_walk_args *args)
 	}
 }
 
+static inline bool vma_is_accessible(struct vm_area_struct *vma)
+{
+	return vma->vm_flags & (VM_READ | VM_EXEC | VM_WRITE);
+}
+
 static int should_skip_vma(unsigned long start, unsigned long end, struct lrugen_mm_walk *walk)
 {
 	struct address_space *mapping;
