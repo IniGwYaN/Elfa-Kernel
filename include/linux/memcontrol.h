@@ -352,6 +352,15 @@ out:
 		lruvec->pgdat = pgdat;
 	return lruvec;
 }
+static inline struct mem_cgroup *page_memcg(struct page *page)
+{
+#ifdef CONFIG_MEMCG
+	return page->mem_cgroup;
+#else
+	return NULL;
+#endif
+}
+
 static inline struct mem_cgroup *lruvec_memcg(struct lruvec *lruvec)
 {
 	struct mem_cgroup_per_node *mz;
@@ -377,6 +386,11 @@ struct lruvec *mem_cgroup_page_lruvec(struct page *, struct pglist_data *);
 
 bool task_in_mem_cgroup(struct task_struct *task, struct mem_cgroup *memcg);
 struct mem_cgroup *mem_cgroup_from_task(struct task_struct *p);
+
+static inline void mem_cgroup_put(struct mem_cgroup *memcg)
+{
+	css_put(&memcg->css);
+}
 struct mem_cgroup *get_mem_cgroup_from_mm(struct mm_struct *mm);
 
 static inline
