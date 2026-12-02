@@ -611,7 +611,7 @@ static void lru_deactivate_file_fn(struct page *page, struct lruvec *lruvec,
 static void lru_deactivate_fn(struct page *page, struct lruvec *lruvec,
 			    void *arg)
 {
-	if (!PageUnevictable(page) && (PageActive(page) || lru_gen_enabled())) {
+	if (!PageUnevictable(page) && PageActive(page)) {
 		int file = page_is_file_cache(page);
 		int lru = page_lru_base_type(page);
 
@@ -694,7 +694,7 @@ void deactivate_file_page(struct page *page)
  */
 void deactivate_page(struct page *page)
 {
-	if (!PageUnevictable(page) && (PageActive(page) || lru_gen_enabled())) {
+	if (!PageUnevictable(page) && PageActive(page)) {
 		struct pagevec *pvec = &get_cpu_var(lru_deactivate_pvecs);
 
 		get_page(page);
