@@ -47,7 +47,18 @@
  * classic sparse no space for node:  | SECTION |     ZONE    | ... | FLAGS |
  */
 #ifdef CONFIG_LRU_GEN
-/* LRU_GEN_WIDTH is generated from order_base_2(CONFIG_NR_LRU_GENS + 1). */
+/* preprocessor-safe order_base_2(CONFIG_NR_LRU_GENS + 1) */
+#if CONFIG_NR_LRU_GENS + 1 <= 2
+#define LRU_GEN_WIDTH		1
+#elif CONFIG_NR_LRU_GENS + 1 <= 4
+#define LRU_GEN_WIDTH		2
+#elif CONFIG_NR_LRU_GENS + 1 <= 8
+#define LRU_GEN_WIDTH		3
+#elif CONFIG_NR_LRU_GENS + 1 <= 16
+#define LRU_GEN_WIDTH		4
+#else
+#define LRU_GEN_WIDTH		5
+#endif
 #define LRU_REFS_WIDTH		(CONFIG_TIERS_PER_GEN - 2)
 #else
 #define LRU_GEN_WIDTH		0
