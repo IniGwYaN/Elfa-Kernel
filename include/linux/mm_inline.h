@@ -25,6 +25,8 @@ static inline int page_is_file_cache(struct page *page)
 	return !PageSwapBacked(page);
 }
 
+#define page_is_file_lru(page) page_is_file_cache(page)
+
 static __always_inline void __update_lru_size(struct lruvec *lruvec,
 				enum lru_list lru, enum zone_type zid,
 				int nr_pages)
@@ -305,3 +307,8 @@ static inline bool lru_gen_del_page(struct page *page, struct lruvec *lruvec, bo
 #define lru_to_page(head) (list_entry((head)->prev, struct page, lru))
 
 #endif
+
+static inline int TestClearPageLRU(struct page *page)
+{
+	return test_and_clear_bit(PG_lru, &page->flags);
+}

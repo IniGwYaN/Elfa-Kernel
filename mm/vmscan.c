@@ -50,6 +50,7 @@
 #include <linux/psi.h>
 
 #include <linux/memory.h>
+#include <linux/nodemask.h>
 #include <linux/pagewalk.h>
 #include <linux/shmem_fs.h>
 #include <linux/ctype.h>
@@ -122,8 +123,14 @@ struct scan_control {
 	 * it is zapped from a vma without reclaim so it ends up remaining
 	 * on memory until last task zap it.
 	 */
+	unsigned int memcg_low_reclaim:1;
+	unsigned int force_deactivate:1;
+	unsigned int skipped_deactivate:1;
+	struct reclaim_state *reclaim_state;
 	struct vm_area_struct *target_vma;
 };
+
+static bool cgroup_reclaim(struct scan_control *sc);
 
 #ifdef ARCH_HAS_PREFETCH
 #define prefetch_prev_lru_page(_page, _base, _field)			\
@@ -2922,7 +2929,7 @@ static void update_batch_size(struct page *page, int old_gen, int new_gen,
 {
 	int type = page_is_file_lru(page);
 	int zone = page_zonenum(page);
-	int delta = thp_nr_pages(page);
+	int delta = hpage_nr_pages(page);
 
 	VM_BUG_ON(old_gen >= MAX_NR_GENS);
 	VM_BUG_ON(new_gen >= MAX_NR_GENS);
@@ -3267,6 +3274,11 @@ restart:
 		walk_pmd_range_locked(pud, start, offset, vma, walk);
 }
 
+static inline pud_t *lrugen_pud_offset(p4d_t *p4d, unsigned long addr)
+{
+	return pud_offset(&p4d->pgd, addr);
+}
+
 static int walk_pud_range(p4d_t *p4d, unsigned long start, unsigned long end,
 			  struct lrugen_mm_walk *walk)
 {
@@ -3278,7 +3290,7 @@ static int walk_pud_range(p4d_t *p4d, unsigned long start, unsigned long end,
 
 	VM_BUG_ON(p4d_leaf(*p4d));
 
-	pud = pud_offset(p4d, start & P4D_MASK);
+	pud = lrugen_pud_offset(p4d, start & P4D_MASK);
 restart:
 	for (i = pud_index(start), addr = start; addr != end; i++, addr = next) {
 		pud_t val = READ_ONCE(pud[i]);
@@ -3337,9 +3349,9 @@ static void walk_mm(struct lruvec *lruvec, struct mm_struct *mm, struct mm_walk_
 		mmap_read_unlock(mm);
 
 		if (args->batch_size) {
-			spin_lock_irq(&lruvec->lru_lock);
+			spin_lock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 			reset_batch_size(lruvec, args);
-			spin_unlock_irq(&lruvec->lru_lock);
+			spin_unlock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 		}
 contended:
 		rcu_read_unlock();
@@ -3370,7 +3382,7 @@ static inline void memalloc_noreclaim_restore(unsigned int flags)
 static struct mm_walk_args *alloc_mm_walk_args(void)
 {
 	if (!current->reclaim_state || !current->reclaim_state->mm_walk_args)
-		return kvzalloc(sizeof(struct mm_walk_args), GFP_KERNEL);
+		return kzalloc(sizeof(struct mm_walk_args), GFP_KERNEL);
 
 	return current->reclaim_state->mm_walk_args;
 }
@@ -3467,7 +3479,7 @@ static void inc_max_seq(struct lruvec *lruvec, unsigned long max_seq)
 	int gen, type, zone;
 	struct lrugen *lrugen = &lruvec->evictable;
 
-	spin_lock_irq(&lruvec->lru_lock);
+	spin_lock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 
 	VM_BUG_ON(!seq_is_valid(lruvec));
 
@@ -3477,9 +3489,9 @@ static void inc_max_seq(struct lruvec *lruvec, unsigned long max_seq)
 	if (!try_to_inc_min_seq(lruvec, true)) {
 		for (type = ANON_AND_FILE - 1; type >= 0; type--) {
 			while (!inc_min_seq(lruvec, type)) {
-				spin_unlock_irq(&lruvec->lru_lock);
+				spin_unlock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 				cond_resched();
-				spin_lock_irq(&lruvec->lru_lock);
+				spin_lock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 			}
 		}
 	}
@@ -3523,7 +3535,7 @@ static void inc_max_seq(struct lruvec *lruvec, unsigned long max_seq)
 	/* make sure all preceding modifications appear first */
 	smp_store_release(&lrugen->max_seq, lrugen->max_seq + 1);
 unlock:
-	spin_unlock_irq(&lruvec->lru_lock);
+	spin_unlock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 }
 
 /* Main function used by the foreground, the background and the user-triggered aging. */
@@ -3590,7 +3602,7 @@ static bool try_to_inc_max_seq(struct lruvec *lruvec, struct scan_control *sc, i
 	if (wq_has_sleeper(&lruvec->mm_walk.wait))
 		wake_up_all(&lruvec->mm_walk.wait);
 
-	wakeup_flusher_threads(WB_REASON_VMSCAN);
+	wakeup_flusher_threads(0);
 
 	return true;
 }
@@ -3681,7 +3693,7 @@ static void lru_gen_age_node(struct pglist_data *pgdat, struct scan_control *sc)
 
 	memcg = mem_cgroup_iter(NULL, NULL, NULL);
 	do {
-		struct lruvec *lruvec = mem_cgroup_lruvec(memcg, pgdat);
+		struct lruvec *lruvec = mem_cgroup_lruvec(pgdat, memcg);
 
 		if (age_lruvec(lruvec, sc, min_ttl))
 			success = true;
@@ -3719,7 +3731,7 @@ void lru_gen_look_around(struct page_vma_mapped_walk *pvmw)
 	int worth = 0;
 	struct mem_cgroup *memcg = page_memcg(pvmw->page);
 	struct pglist_data *pgdat = page_pgdat(pvmw->page);
-	struct lruvec *lruvec = mem_cgroup_lruvec(memcg, pgdat);
+	struct lruvec *lruvec = mem_cgroup_lruvec(pgdat, memcg);
 	DEFINE_MAX_SEQ(lruvec);
 
 	lockdep_assert_held(pvmw->ptl);
@@ -3810,7 +3822,7 @@ static bool sort_page(struct page *page, struct lruvec *lruvec, int tier_idx)
 	int type = page_is_file_lru(page);
 	int zone = page_zonenum(page);
 	int tier = page_lru_tier(page);
-	int delta = thp_nr_pages(page);
+	int delta = hpage_nr_pages(page);
 	struct lrugen *lrugen = &lruvec->evictable;
 
 	VM_BUG_ON_PAGE(gen >= MAX_NR_GENS, page);
@@ -3820,7 +3832,7 @@ static bool sort_page(struct page *page, struct lruvec *lruvec, int tier_idx)
 		success = lru_gen_del_page(page, lruvec, true);
 		VM_BUG_ON_PAGE(!success, page);
 		SetPageUnevictable(page);
-		add_page_to_lru_list(page, lruvec);
+		add_page_to_lru_list(page, lruvec, page_lru(page));
 		__count_vm_events(UNEVICTABLE_PGCULLED, delta);
 		return true;
 	}
@@ -3830,7 +3842,7 @@ static bool sort_page(struct page *page, struct lruvec *lruvec, int tier_idx)
 		success = lru_gen_del_page(page, lruvec, true);
 		VM_BUG_ON_PAGE(!success, page);
 		SetPageSwapBacked(page);
-		add_page_to_lru_list_tail(page, lruvec);
+		add_page_to_lru_list_tail(page, lruvec, page_lru(page));
 		return true;
 	}
 
@@ -3911,7 +3923,7 @@ static int scan_pages(struct lruvec *lruvec, struct scan_control *sc,
 
 		while (!list_empty(head)) {
 			struct page *page = lru_to_page(head);
-			int delta = thp_nr_pages(page);
+			int delta = hpage_nr_pages(page);
 
 			VM_BUG_ON_PAGE(PageTail(page), page);
 			VM_BUG_ON_PAGE(PageUnevictable(page), page);
@@ -3951,9 +3963,8 @@ static int scan_pages(struct lruvec *lruvec, struct scan_control *sc,
 		__count_vm_events(item, isolated);
 		__count_vm_events(PGREFILL, sorted);
 	}
-	__count_memcg_events(memcg, item, isolated);
-	__count_memcg_events(memcg, PGREFILL, sorted);
-	__count_vm_events(PGSCAN_ANON + type, isolated);
+	__count_vm_events(item, isolated);
+	__count_vm_events(PGREFILL, sorted);
 
 	/*
 	 * We may have trouble finding eligible pages due to reclaim_idx,
@@ -4060,6 +4071,22 @@ static int isolate_pages(struct lruvec *lruvec, struct scan_control *sc, int swa
 }
 
 /* Main function used by the foreground, the background and the user-triggered eviction. */
+static void move_pages_to_lru(struct lruvec *lruvec, struct list_head *list)
+{
+	struct page *page;
+
+	while (!list_empty(list)) {
+		page = lru_to_page(list);
+		list_del(&page->lru);
+		if (unlikely(!page_evictable(page))) {
+			SetPageUnevictable(page);
+			add_page_to_lru_list(page, lruvec, LRU_UNEVICTABLE);
+		} else {
+			add_page_to_lru_list(page, lruvec, page_lru(page));
+		}
+	}
+}
+
 static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swappiness)
 {
 	int type;
@@ -4073,7 +4100,7 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 	struct mem_cgroup *memcg = lruvec_memcg(lruvec);
 	struct pglist_data *pgdat = lruvec_pgdat(lruvec);
 
-	spin_lock_irq(&lruvec->lru_lock);
+	spin_lock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 
 	scanned = isolate_pages(lruvec, sc, swappiness, &type, &list);
 
@@ -4083,12 +4110,12 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 	if (get_nr_gens(lruvec, 1) == MIN_NR_GENS)
 		scanned = 0;
 
-	spin_unlock_irq(&lruvec->lru_lock);
+	spin_unlock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 
 	if (list_empty(&list))
 		return scanned;
 
-	reclaimed = shrink_page_list(&list, pgdat, sc, &stat, false);
+	reclaimed = shrink_page_list(&list, pgdat, sc, 0, NULL, NULL, NULL, NULL, NULL, false);
 	/*
 	 * We need to prevent rejected pages from being added back to the same
 	 * lists they were isolated from. Otherwise we may risk looping on them
@@ -4102,7 +4129,7 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 		ClearPageWorkingset(page);
 	}
 
-	spin_lock_irq(&lruvec->lru_lock);
+	spin_lock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 
 	move_pages_to_lru(lruvec, &list);
 
@@ -4113,13 +4140,12 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 	item = current_is_kswapd() ? PGSTEAL_KSWAPD : PGSTEAL_DIRECT;
 	if (!cgroup_reclaim(sc))
 		__count_vm_events(item, reclaimed);
-	__count_memcg_events(memcg, item, reclaimed);
-	__count_vm_events(PGSTEAL_ANON + type, reclaimed);
+	__count_vm_events(item, reclaimed);
 
-	spin_unlock_irq(&lruvec->lru_lock);
+	spin_unlock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 
 	mem_cgroup_uncharge_list(&list);
-	free_unref_page_list(&list);
+	free_hot_cold_page_list(&list, 0);
 
 	sc->nr_reclaimed += reclaimed;
 
@@ -4287,7 +4313,7 @@ static bool fill_lists(struct lruvec *lruvec)
 
 			prefetchw_prev_lru_page(page, head, flags);
 
-			del_page_from_lru_list(page, lruvec);
+			del_page_from_lru_list(page, lruvec, page_lru(page));
 			success = lru_gen_add_page(page, lruvec, false);
 			VM_BUG_ON(!success);
 
@@ -4324,7 +4350,7 @@ static bool drain_lists(struct lruvec *lruvec)
 
 			success = lru_gen_del_page(page, lruvec, false);
 			VM_BUG_ON(!success);
-			add_page_to_lru_list(page, lruvec);
+			add_page_to_lru_list(page, lruvec, page_lru(page));
 
 			if (!--remaining)
 				return false;
@@ -4376,7 +4402,7 @@ void lru_gen_change_state(bool enable, bool main, bool swap)
 			if (!lruvec)
 				continue;
 
-			spin_lock_irq(&lruvec->lru_lock);
+			spin_lock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 
 			VM_BUG_ON(!seq_is_valid(lruvec));
 			VM_BUG_ON(!state_is_valid(lruvec));
@@ -4385,12 +4411,12 @@ void lru_gen_change_state(bool enable, bool main, bool swap)
 			lruvec->evictable.enabled[1] = lru_gen_enabled();
 
 			while (!(enable ? fill_lists(lruvec) : drain_lists(lruvec))) {
-				spin_unlock_irq(&lruvec->lru_lock);
+				spin_unlock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 				cond_resched();
-				spin_lock_irq(&lruvec->lru_lock);
+				spin_lock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 			}
 
-			spin_unlock_irq(&lruvec->lru_lock);
+			spin_unlock_irq(&lruvec_pgdat(lruvec)->lru_lock);
 		}
 
 		cond_resched();
@@ -4469,7 +4495,7 @@ static void *lru_gen_seq_start(struct seq_file *m, loff_t *pos)
 	struct mem_cgroup *memcg;
 	loff_t nr_to_skip = *pos;
 
-	m->private = kvmalloc(PATH_MAX, GFP_KERNEL);
+	m->private = kmalloc(PATH_MAX, GFP_KERNEL);
 	if (!m->private)
 		return ERR_PTR(-ENOMEM);
 
@@ -4732,7 +4758,7 @@ static ssize_t lru_gen_seq_write(struct file *file, const char __user *src,
 		.gfp_mask = GFP_KERNEL,
 	};
 
-	buf = kvmalloc(len + 1, GFP_KERNEL);
+	buf = kmalloc(len + 1, GFP_KERNEL);
 	if (!buf)
 		return -ENOMEM;
 
