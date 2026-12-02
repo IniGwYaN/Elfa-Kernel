@@ -3912,6 +3912,28 @@ static bool isolate_page(struct page *page, struct lruvec *lruvec, struct scan_c
 	return true;
 }
 
+static int dbg_cnt;
+static void dbg_check(struct page *page, const char *tag)
+{
+	if (!page || !virt_addr_valid((unsigned long)page)) {
+		pr_err("MGLRU-DBG: %s INVALID page=%px (cnt=%d)\n", tag, page, dbg_cnt++);
+		return;
+	}
+	if (PageTail(page))
+		pr_err("MGLRU-DBG: %s page=%px TAIL (cnt=%d)\n", tag, page, dbg_cnt++);
+static int dbg_listnr(struct list_head *head)
+{
+	struct page *page;
+	struct list_head *pos;
+	int n = 0;
+	list_for_each(pos, head) {
+		if (n < 12)
+			dbg_check(list_entry(pos, struct page, lru), "evict_list");
+		n++;
+	}
+	return n;
+}
+
 static int scan_pages(struct lruvec *lruvec, struct scan_control *sc,
 		      int type, int tier, struct list_head *list)
 {
@@ -3953,6 +3975,7 @@ static int scan_pages(struct lruvec *lruvec, struct scan_control *sc,
 			if (sort_page(page, lruvec, tier))
 				sorted += delta;
 			else if (isolate_page(page, lruvec, sc)) {
+				dbg_check(page, "scan_add");
 				list_add(&page->lru, list);
 				isolated += delta;
 			} else {
@@ -4128,6 +4151,8 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 
 	if (list_empty(&list))
 		return scanned;
+
+	pr_info("MGLRU-DBG: evict_beg listnr=%u\n", dbg_listnr(&list));
 
 	reclaimed = shrink_page_list(&list, pgdat, sc, 0, NULL, NULL, NULL, NULL, NULL, false);
 	/*
