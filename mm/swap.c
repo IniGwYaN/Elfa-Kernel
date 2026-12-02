@@ -566,8 +566,6 @@ static void lru_deactivate_file_fn(struct page *page, struct lruvec *lruvec,
 {
 	int lru, file;
 	bool active;
-	if (lru_gen_enabled())
-		return;
 
 	if (!PageLRU(page))
 		return;
@@ -600,10 +598,8 @@ static void lru_deactivate_file_fn(struct page *page, struct lruvec *lruvec,
 		 * The page's writeback ends up during pagevec
 		 * We moves tha page into tail of inactive.
 		 */
-		if (!lru_gen_enabled()) {
-			list_move_tail(&page->lru, &lruvec->lists[lru]);
-			__count_vm_event(PGROTATED);
-		}
+		list_move_tail(&page->lru, &lruvec->lists[lru]);
+		__count_vm_event(PGROTATED);
 	}
 
 	if (active)
@@ -615,9 +611,7 @@ static void lru_deactivate_file_fn(struct page *page, struct lruvec *lruvec,
 static void lru_deactivate_fn(struct page *page, struct lruvec *lruvec,
 			    void *arg)
 {
-	if (lru_gen_enabled())
-		return;
-	if (!PageUnevictable(page) && PageActive(page)) {
+	if (!PageUnevictable(page) && (PageActive(page) || lru_gen_enabled())) {
 		int file = page_is_file_cache(page);
 		int lru = page_lru_base_type(page);
 
