@@ -319,12 +319,14 @@ enum {
 #define NR_BLOOM_FILTERS	2
 
 struct lru_gen_mm_walk {
-	/* set to max_seq after each round of walk */
-	unsigned long seq;
+	/* synced with max_seq[] after each round of walk */
+	unsigned long seq[ANON_AND_FILE];
 	/* the next mm_struct on the list to walk */
-	struct list_head *head;
+	struct list_head *head[ANON_AND_FILE];
 	/* the first mm_struct never walked before */
-	struct list_head *tail;
+	struct list_head *tail[ANON_AND_FILE];
+	/* which type is being aged (LRU_GEN_ANON or LRU_GEN_FILE) */
+	int aging_type;
 	/* to wait for the last walker to finish */
 	wait_queue_head_t wait;
 	/* bloom filters flip after each round of walk */
