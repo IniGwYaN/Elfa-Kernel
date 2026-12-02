@@ -347,9 +347,6 @@ struct mm_walk_args {
 	bool use_filter;
 };
 
-struct reclaim_state {
-	struct mm_walk_args *mm_walk_args;
-};
 
 void lru_gen_init_state(struct mem_cgroup *memcg, struct lruvec *lruvec);
 void lru_gen_change_state(bool enable, bool main, bool swap);

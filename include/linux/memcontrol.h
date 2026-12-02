@@ -354,11 +354,7 @@ out:
 }
 static inline struct mem_cgroup *page_memcg(struct page *page)
 {
-#ifdef CONFIG_MEMCG
 	return page->mem_cgroup;
-#else
-	return NULL;
-#endif
 }
 
 static inline struct mem_cgroup *lruvec_memcg(struct lruvec *lruvec)
