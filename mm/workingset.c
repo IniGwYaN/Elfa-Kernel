@@ -179,6 +179,41 @@
  */
 static unsigned int bucket_order __read_mostly;
 
+
+
+static void *pack_shadow(int memcgid, pg_data_t *pgdat, unsigned long eviction,
+			 bool workingset)
+{
+	eviction >>= bucket_order;
+	eviction = (eviction << MEM_CGROUP_ID_SHIFT) | memcgid;
+	eviction = (eviction << NODES_SHIFT) | pgdat->node_id;
+	eviction = (eviction << 1) | workingset;
+	eviction = (eviction << RADIX_TREE_EXCEPTIONAL_SHIFT);
+
+	return (void *)(eviction | RADIX_TREE_EXCEPTIONAL_ENTRY);
+}
+
+static void unpack_shadow(void *shadow, int *memcgidp, pg_data_t **pgdat,
+			  unsigned long *evictionp, bool *workingsetp)
+{
+	unsigned long entry = (unsigned long)shadow;
+	int memcgid, nid;
+	bool workingset;
+
+	entry >>= RADIX_TREE_EXCEPTIONAL_SHIFT;
+	workingset = entry & 1;
+	entry >>= 1;
+	nid = entry & ((1UL << NODES_SHIFT) - 1);
+	entry >>= NODES_SHIFT;
+	memcgid = entry & ((1UL << MEM_CGROUP_ID_SHIFT) - 1);
+	entry >>= MEM_CGROUP_ID_SHIFT;
+
+	*memcgidp = memcgid;
+	*pgdat = NODE_DATA(nid);
+	*evictionp = entry << bucket_order;
+	*workingsetp = workingset;
+}
+
 #ifdef CONFIG_LRU_GEN
 
 static int page_lru_refs(struct page *page)
@@ -286,39 +321,6 @@ static void lru_gen_refault(struct page *page, void *shadow)
 }
 
 #endif /* CONFIG_LRU_GEN */
-
-static void *pack_shadow(int memcgid, pg_data_t *pgdat, unsigned long eviction,
-			 bool workingset)
-{
-	eviction >>= bucket_order;
-	eviction = (eviction << MEM_CGROUP_ID_SHIFT) | memcgid;
-	eviction = (eviction << NODES_SHIFT) | pgdat->node_id;
-	eviction = (eviction << 1) | workingset;
-	eviction = (eviction << RADIX_TREE_EXCEPTIONAL_SHIFT);
-
-	return (void *)(eviction | RADIX_TREE_EXCEPTIONAL_ENTRY);
-}
-
-static void unpack_shadow(void *shadow, int *memcgidp, pg_data_t **pgdat,
-			  unsigned long *evictionp, bool *workingsetp)
-{
-	unsigned long entry = (unsigned long)shadow;
-	int memcgid, nid;
-	bool workingset;
-
-	entry >>= RADIX_TREE_EXCEPTIONAL_SHIFT;
-	workingset = entry & 1;
-	entry >>= 1;
-	nid = entry & ((1UL << NODES_SHIFT) - 1);
-	entry >>= NODES_SHIFT;
-	memcgid = entry & ((1UL << MEM_CGROUP_ID_SHIFT) - 1);
-	entry >>= MEM_CGROUP_ID_SHIFT;
-
-	*memcgidp = memcgid;
-	*pgdat = NODE_DATA(nid);
-	*evictionp = entry << bucket_order;
-	*workingsetp = workingset;
-}
 
 /**
  * workingset_eviction - note the eviction of a page from memory
