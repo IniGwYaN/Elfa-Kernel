@@ -3710,8 +3710,13 @@ static bool age_lruvec(struct lruvec *lruvec, struct scan_control *sc,
 		unsigned long birth =
 			READ_ONCE(lruvec->evictable.timestamps[LRU_GEN_FILE][gen]);
 
+		/*
+		 * The youngest file generation is still inside the protection
+		 * window. Report the lruvec as handled, otherwise a deferred
+		 * aging looks like a reclaim failure and ends up as an OOM.
+		 */
 		if (time_is_after_jiffies(birth + min_ttl))
-			return false;
+			return true;
 	}
 
 	nr_to_scan = get_nr_evictable(lruvec, sc, swappiness, max_seq, min_seq, &low);
@@ -3746,7 +3751,7 @@ static bool age_lruvec(struct lruvec *lruvec, struct scan_control *sc,
 }
 
 /* Protect the working set accessed within the last N milliseconds. */
-static unsigned long lru_gen_min_ttl __read_mostly;
+static unsigned long lru_gen_min_ttl __read_mostly = 1 * HZ;
 
 static void lru_gen_age_node(struct pglist_data *pgdat, struct scan_control *sc)
 {
