@@ -2258,9 +2258,17 @@ int kgsl_pwrctrl_init(struct kgsl_device *device)
 	/* Initialize the user and thermal clock constraints */
 
 	pwr->max_pwrlevel = 0;
-	pwr->min_pwrlevel = pwr->num_pwrlevels - 2;
+	/*
+	 * Stay out of the two lowest power levels when idle. Compositing a
+	 * sparse frame stream from the lowest level costs more than the
+	 * clock ramp does, and the difference shows up as dropped frames.
+	 */
+	if (pwr->num_pwrlevels > 4)
+		pwr->min_pwrlevel = pwr->num_pwrlevels - 4;
+	else
+		pwr->min_pwrlevel = pwr->num_pwrlevels - 1;
 	pwr->thermal_pwrlevel = 0;
-	pwr->thermal_pwrlevel_floor = pwr->min_pwrlevel;
+	pwr->thermal_pwrlevel_floor = pwr->num_pwrlevels - 2;
 
 	pwr->wakeup_maxpwrlevel = 0;
 
