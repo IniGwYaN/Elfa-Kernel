@@ -1,25 +1,3 @@
-/*
- *  Burst-Oriented Response Enhancer (BORE) CPU Scheduler
- *  Copyright (C) 2021-2026 Masahito Suzuki <firelzrd@gmail.com>
- */
-#include <linux/sched.h>
-#include <linux/proc_fs.h>
-#include <linux/sysctl.h>
-#include <linux/jump_label.h>
-#include <linux/rcupdate.h>
-#include <linux/sched/bore.h>
-#include "sched.h"
-
-#ifdef CONFIG_FAIR_GROUP_SCHED
-static inline struct cfs_rq *cfs_rq_of(struct sched_entity *se) {
-	return se->cfs_rq;
-}
-#else
-static inline struct cfs_rq *cfs_rq_of(struct sched_entity *se) {
-	return &task_rq(container_of(se, struct task_struct, se))->cfs;
-}
-#endif
-
 #ifdef CONFIG_SCHED_BORE
 DEFINE_STATIC_KEY_TRUE(sched_bore_key);
 u8   __read_mostly sched_bore                   = 1;
