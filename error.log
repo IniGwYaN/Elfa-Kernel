@@ -1,0 +1,1361 @@
+make[1]: Entering directory '/__w/Elfa-Kernel/Elfa-Kernel/device_kernel/out'
+  GEN     ./Makefile
+scripts/kconfig/conf  --silentoldconfig Kconfig
+  CHK     include/config/kernel.release
+  GEN     ./Makefile
+  WRAP    arch/arm64/include/generated/asm/bugs.h
+  WRAP    arch/arm64/include/generated/asm/clkdev.h
+  WRAP    arch/arm64/include/generated/asm/cputime.h
+  WRAP    arch/arm64/include/generated/asm/delay.h
+  WRAP    arch/arm64/include/generated/asm/div64.h
+  UPD     include/config/kernel.release
+  WRAP    arch/arm64/include/generated/asm/dma.h
+  WRAP    arch/arm64/include/generated/asm/dma-contiguous.h
+  WRAP    arch/arm64/include/generated/asm/early_ioremap.h
+  CHK     include/generated/uapi/linux/version.h
+  WRAP    arch/arm64/include/generated/asm/emergency-restart.h
+  WRAP    arch/arm64/include/generated/asm/errno.h
+  WRAP    arch/arm64/include/generated/asm/ioctl.h
+  WRAP    arch/arm64/include/generated/asm/hw_irq.h
+  UPD     include/generated/uapi/linux/version.h
+  WRAP    arch/arm64/include/generated/asm/ioctls.h
+  WRAP    arch/arm64/include/generated/asm/irq_regs.h
+  WRAP    arch/arm64/include/generated/asm/ipcbuf.h
+  WRAP    arch/arm64/include/generated/asm/kdebug.h
+  WRAP    arch/arm64/include/generated/asm/kmap_types.h
+  WRAP    arch/arm64/include/generated/asm/kvm_para.h
+  WRAP    arch/arm64/include/generated/asm/local.h
+  WRAP    arch/arm64/include/generated/asm/local64.h
+  WRAP    arch/arm64/include/generated/asm/mcs_spinlock.h
+  WRAP    arch/arm64/include/generated/asm/mm-arch-hooks.h
+  WRAP    arch/arm64/include/generated/asm/mman.h
+  WRAP    arch/arm64/include/generated/asm/msgbuf.h
+  WRAP    arch/arm64/include/generated/asm/msi.h
+  WRAP    arch/arm64/include/generated/asm/mutex.h
+  WRAP    arch/arm64/include/generated/asm/poll.h
+  WRAP    arch/arm64/include/generated/asm/preempt.h
+  WRAP    arch/arm64/include/generated/asm/resource.h
+  CHK     include/generated/utsrelease.h
+  WRAP    arch/arm64/include/generated/asm/qrwlock.h
+  WRAP    arch/arm64/include/generated/asm/rwsem.h
+  WRAP    arch/arm64/include/generated/asm/segment.h
+  WRAP    arch/arm64/include/generated/asm/sembuf.h
+  WRAP    arch/arm64/include/generated/asm/serial.h
+  WRAP    arch/arm64/include/generated/asm/shmbuf.h
+  WRAP    arch/arm64/include/generated/asm/simd.h
+  WRAP    arch/arm64/include/generated/asm/sizes.h
+  UPD     include/generated/utsrelease.h
+  WRAP    arch/arm64/include/generated/asm/socket.h
+  WRAP    arch/arm64/include/generated/asm/sockios.h
+  WRAP    arch/arm64/include/generated/asm/swab.h
+  WRAP    arch/arm64/include/generated/asm/switch_to.h
+  WRAP    arch/arm64/include/generated/asm/termbits.h
+  WRAP    arch/arm64/include/generated/asm/termios.h
+  WRAP    arch/arm64/include/generated/asm/trace_clock.h
+  WRAP    arch/arm64/include/generated/asm/types.h
+  WRAP    arch/arm64/include/generated/asm/unaligned.h
+  WRAP    arch/arm64/include/generated/asm/vga.h
+  WRAP    arch/arm64/include/generated/asm/user.h
+  WRAP    arch/arm64/include/generated/asm/xor.h
+  HOSTCC  scripts/basic/fixdep
+  WRAP    arch/arm64/include/generated/uapi/asm/kvm_para.h
+  HOSTCC  scripts/basic/bin2c
+  Using .. as source for kernel
+  HOSTCC  scripts/dtc/dtc.o
+  HOSTCC  scripts/genksyms/genksyms.o
+  HOSTCC  scripts/dtc/flattree.o
+  SHIPPED scripts/genksyms/parse.tab.c
+  SHIPPED scripts/genksyms/lex.lex.c
+  SHIPPED scripts/genksyms/keywords.hash.c
+  SHIPPED scripts/genksyms/parse.tab.h
+  HOSTCC  scripts/genksyms/parse.tab.o
+  CC      scripts/mod/empty.o
+  HOSTCC  scripts/mod/mk_elfconfig
+  HOSTCC  scripts/dtc/fstree.o
+  CC      scripts/mod/devicetable-offsets.s
+  HOSTCC  scripts/genksyms/lex.lex.o
+  MKELF   scripts/mod/elfconfig.h
+  CHK     scripts/mod/devicetable-offsets.h
+  UPD     scripts/mod/devicetable-offsets.h
+  HOSTCC  scripts/mod/sumversion.o
+  HOSTCC  scripts/dtc/data.o
+-- ReSukiSU version code: 35171
+-- ReSukiSU version name: v4.2.0-rc3-239e1e88@ReSukiSU
+-- Supported Unofficial Manager: MKSU, RKSU, KOWSU, SukiSU-Ultra, ReSukiSU 
+-- KERNEL_VERSION: 4.9
+-- KERNEL_TYPE: Non-GKI
+-- ReSukiSU: using Manual Hook
+-- ReSukiSU/manual_hook: You are using LSM hooks for setuid hooks.
+-- ReSukiSU/manual_hook: You are using LSM hooks for init rc hooks.
+-- ReSukiSU/manual_hook: You are using input_handler for input hooks.
+-- ReSukiSU/manual_hook: ksu_handle_execveat found
+-- ReSukiSU/manual_hook: ksu_handle_faccessat found
+-- ReSukiSU/manual_hook: ksu_handle_stat found
+-- ReSukiSU/manual_hook: ksu_handle_newfstat_ret found
+-- ReSukiSU/manual_hook: ksu_handle_fstat64_ret found
+-- ReSukiSU/manual_hook: ksu_handle_sys_reboot found
+  HOSTCC  scripts/dtc/livetree.o
+-- ReSukiSU/compat: file_inode() found
+-- ReSukiSU/compat: ns_get_path found
+-- ReSukiSU/compat: modern dentry_open found
+-- ReSukiSU/compat: ext4_unregister_sysfs found
+-- ReSukiSU/compat: f_op->read_iter found
+-- ReSukiSU/compat: iterate_dir found
+-- ReSukiSU/compat: modern static_key_interface found
+-- ReSukiSU/compat: d_inode found
+-- ReSukiSU/compat: inode_lock found
+-- ReSukiSU/compat: modern errno file found
+-- ReSukiSU/compat: overflow.h found
+-- ReSukiSU/compat: modern proc ns header file found
+-- ReSukiSU/compat: android spec POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE found!!
+-- ReSukiSU/compat: android spec POLICYDB_CONFIG_ANDROID_NETLINK_GETNEIGH found!!
+  HOSTCC  scripts/mod/modpost.o
+-- ReSukiSU/compat: found security_add_hooks
+-- ReSukiSU/compat: ksu_handle_post_execve hook not found
+-- ReSukiSU/compat: modern dentry_open found
+  HOSTLD  scripts/genksyms/genksyms
+  HOSTCC  scripts/dtc/treesource.o
+  HOSTCC  scripts/dtc/srcpos.o
+  HOSTCC  scripts/mod/file2alias.o
+  HOSTCC  scripts/dtc/checks.o
+  HOSTCC  scripts/selinux/genheaders/genheaders
+  HOSTCC  scripts/selinux/mdp/mdp
+  HOSTCC  scripts/dtc/util.o
+  HOSTLD  scripts/mod/modpost
+  CC      kernel/bounds.s
+  SHIPPED scripts/dtc/dtc-lexer.lex.c
+  CHK     include/generated/timeconst.h
+  UPD     include/generated/timeconst.h
+  HOSTCC  scripts/kallsyms
+  CHK     include/generated/bounds.h
+  UPD     include/generated/bounds.h
+  CC      arch/arm64/kernel/asm-offsets.s
+  SHIPPED scripts/dtc/dtc-parser.tab.h
+  SHIPPED scripts/dtc/dtc-parser.tab.c
+  HOSTCC  scripts/dtc/dtc-lexer.lex.o
+  HOSTCC  scripts/dtc/dtc-parser.tab.o
+  CHK     include/generated/asm-offsets.h
+  UPD     include/generated/asm-offsets.h
+  CALL    ../scripts/checksyscalls.sh
+  HOSTCC  scripts/pnmtologo
+  HOSTLD  scripts/dtc/dtc
+  HOSTCC  scripts/sortextable
+  LDS     arch/arm64/kernel/vdso/vdso.lds
+  VDSOC   arch/arm64/kernel/vdso/vgettimeofday.o
+  VDSOA   arch/arm64/kernel/vdso/note.o
+  VDSOA   arch/arm64/kernel/vdso/sigreturn.o
+  VDSOL   arch/arm64/kernel/vdso/vdso.so.dbg
+  VDSOSYM include/generated/vdso-offsets.h
+  LDS     arch/arm64/kernel/vdso32/vdso.lds
+  VDSOC32   arch/arm64/kernel/vdso32/vgettimeofday.o
+  VDSOA32   arch/arm64/kernel/vdso32/sigreturn.o
+  HOSTCC  arch/arm64/kernel/vdso32/../../../arm/vdso/vdsomunge
+  VDSOL32   arch/arm64/kernel/vdso32/vdso.so.raw
+  MUNGE   arch/arm64/kernel/vdso32/vdso.so.dbg
+  VDSOSYM include/generated/vdso32-offsets.h
+  HOSTCC  usr/gen_init_cpio
+  CC      init/main.o
+  CC      arch/arm64/mm/dma-mapping.o
+  CC      arch/arm64/kernel/debug-monitors.o
+  GEN     usr/initramfs_data.cpio.gz
+  AS      usr/initramfs_data.o
+  LD      usr/built-in.o
+  CHK     include/generated/compile.h
+  UPD     include/generated/compile.h
+  CC      init/do_mounts.o
+  AS      arch/arm64/kernel/entry.o
+  CC      arch/arm64/kernel/irq.o
+  CC      arch/arm64/kernel/fpsimd.o
+  CC      arch/arm64/mm/extable.o
+  LD      arch/arm64/net/built-in.o
+  AS      arch/arm64/kernel/entry-fpsimd.o
+  CC      init/do_mounts_rd.o
+  CC      arch/arm64/kernel/process.o
+  CC      arch/arm64/mm/fault.o
+  CC      arch/arm64/crypto/sha1-ce-glue.o
+  CC      init/do_mounts_initrd.o
+../arch/arm64/kernel/process.c: In function 'show_data':
+../arch/arm64/kernel/process.c:196:17: warning: format '%p' expects argument of type 'void *', but argument 3 has type 'long unsigned int' [-Wformat=]
+  196 |  printk("\n%s: %pS:\n", name, addr);
+      |                ~^             ~~~~
+      |                 |             |
+      |                 void *        long unsigned int
+      |                %ld
+  AS      arch/arm64/crypto/sha1-ce-core.o
+  CC      arch/arm64/mm/init.o
+  CC      arch/arm64/crypto/sha2-ce-glue.o
+  CC      init/do_mounts_dm.o
+  CC      arch/arm64/kernel/ptrace.o
+  AS      arch/arm64/crypto/sha2-ce-core.o
+  CC      arch/arm64/crypto/ghash-ce-glue.o
+  CC      init/noinitramfs.o
+  AS      arch/arm64/mm/cache.o
+  CC      arch/arm64/mm/copypage.o
+  AS      arch/arm64/crypto/ghash-ce-core.o
+  AS      arch/arm64/crypto/aes-ce-core.o
+  CC      init/initramfs.o
+  CC      arch/arm64/crypto/aes-ce-glue.o
+  CC      arch/arm64/mm/flush.o
+  CC      arch/arm64/kernel/setup.o
+  CC      arch/arm64/crypto/aes-ce-ccm-glue.o
+  CC      init/calibrate.o
+  CC      arch/arm64/mm/ioremap.o
+  CC      init/init_task.o
+  AS      arch/arm64/crypto/aes-ce-ccm-core.o
+  CC      arch/arm64/crypto/aes-glue-ce.o
+  CC      arch/arm64/kernel/signal.o
+  CC      arch/arm64/mm/mmap.o
+  CC      init/version.o
+  AS      arch/arm64/crypto/aes-ce.o
+  CC      arch/arm64/mm/pgd.o
+  CC      arch/arm64/crypto/aes-glue-neon.o
+  LD      init/mounts.o
+  CC      arch/arm64/mm/mmu.o
+  LD      init/built-in.o
+  CC      kernel/fork.o
+  AS      arch/arm64/crypto/aes-neon.o
+  CC      arch/arm64/crypto/crc32-arm64.o
+  CC      arch/arm64/kernel/sys.o
+  CC      arch/arm64/kernel/stacktrace.o
+  LD      arch/arm64/crypto/sha1-ce.o
+  LD      arch/arm64/crypto/sha2-ce.o
+  LD      arch/arm64/crypto/ghash-ce.o
+  LD      arch/arm64/crypto/aes-ce-cipher.o
+  LD      arch/arm64/crypto/aes-ce-ccm.o
+  LD      arch/arm64/crypto/aes-ce-blk.o
+  LD      arch/arm64/crypto/aes-neon-blk.o
+  LD      arch/arm64/crypto/built-in.o
+  CC      arch/arm64/mm/context.o
+  CC      arch/arm64/kernel/time.o
+  AS      arch/arm64/mm/proc.o
+  CC      arch/arm64/mm/pageattr.o
+  CC      kernel/exec_domain.o
+  LD      certs/built-in.o
+  CC      arch/arm64/kernel/traps.o
+  LD      arch/arm64/mm/built-in.o
+  CC      kernel/panic.o
+  CC      arch/arm64/kernel/io.o
+  CC      kernel/cpu.o
+  CC      mm/filemap.o
+  CC      arch/arm64/kernel/vdso.o
+  CC      fs/open.o
+  AS      arch/arm64/kernel/hyp-stub.o
+  CC      arch/arm64/kernel/psci.o
+  CC      arch/arm64/kernel/cpu_ops.o
+  CC      arch/arm64/kernel/insn.o
+  CC      kernel/exit.o
+  CC      fs/read_write.o
+  CC      arch/arm64/kernel/return_address.o
+  CC      mm/mempool.o
+  CC      arch/arm64/kernel/cpuinfo.o
+  CC      mm/oom_kill.o
+  CC      arch/arm64/kernel/cpu_errata.o
+  CC      fs/file_table.o
+  CC      arch/arm64/kernel/cpufeature.o
+  CC      kernel/softirq.o
+  CC      fs/super.o
+  CC      mm/maccess.o
+  CC      arch/arm64/kernel/alternative.o
+  CC      arch/arm64/kernel/cacheinfo.o
+  CC      kernel/resource.o
+  CC      mm/page_alloc.o
+  CC      arch/arm64/kernel/smp.o
+  CC      fs/char_dev.o
+In file included from ../arch/arm64/include/asm/sysreg.h:313,
+                 from ../arch/arm64/include/asm/cputype.h:138,
+                 from ../arch/arm64/include/asm/cachetype.h:19,
+                 from ../arch/arm64/include/asm/cache.h:19,
+                 from ../include/linux/cache.h:5,
+                 from ../include/linux/printk.h:8,
+                 from ../include/linux/kernel.h:13,
+                 from ../include/asm-generic/bug.h:13,
+                 from ../arch/arm64/include/asm/bug.h:67,
+                 from ../include/linux/bug.h:4,
+                 from ../include/linux/mmdebug.h:4,
+                 from ../include/linux/mm.h:8,
+                 from ../mm/page_alloc.c:18:
+../mm/page_alloc.c: In function '__free_one_page':
+../include/linux/page-flags.h:747:48: warning: suggest parentheses around arithmetic in operand of '|' [-Wparentheses]
+  747 |  (((1UL << NR_PAGEFLAGS) - 1) & ~__PG_HWPOISON | LRU_GEN_MASK | LRU_REFS_MASK)
+      |                                                ^
+../include/linux/build_bug.h:37:63: note: in definition of macro 'BUILD_BUG_ON_INVALID'
+   37 | #define BUILD_BUG_ON_INVALID(e) ((void)(sizeof((__force long)(e))))
+      |                                                               ^
+../include/linux/mmdebug.h:57:36: note: in expansion of macro 'VM_BUG_ON'
+   57 | #define VM_BUG_ON_PAGE(cond, page) VM_BUG_ON(cond)
+      |                                    ^~~~~~~~~
+../mm/page_alloc.c:834:2: note: in expansion of macro 'VM_BUG_ON_PAGE'
+  834 |  VM_BUG_ON_PAGE(page->flags & PAGE_FLAGS_CHECK_AT_PREP, page);
+      |  ^~~~~~~~~~~~~~
+../mm/page_alloc.c:834:31: note: in expansion of macro 'PAGE_FLAGS_CHECK_AT_PREP'
+  834 |  VM_BUG_ON_PAGE(page->flags & PAGE_FLAGS_CHECK_AT_PREP, page);
+      |                               ^~~~~~~~~~~~~~~~~~~~~~~~
+In file included from ../include/linux/page_ref.h:6,
+                 from ../include/linux/mm.h:26,
+                 from ../mm/page_alloc.c:18:
+../mm/page_alloc.c: In function 'free_pages_prepare':
+../include/linux/page-flags.h:747:48: warning: suggest parentheses around arithmetic in operand of '|' [-Wparentheses]
+  747 |  (((1UL << NR_PAGEFLAGS) - 1) & ~__PG_HWPOISON | LRU_GEN_MASK | LRU_REFS_MASK)
+      |                                                ^
+../mm/page_alloc.c:1057:26: note: in expansion of macro 'PAGE_FLAGS_CHECK_AT_PREP'
+ 1057 |    (page + i)->flags &= ~PAGE_FLAGS_CHECK_AT_PREP;
+      |                          ^~~~~~~~~~~~~~~~~~~~~~~~
+../include/linux/page-flags.h:747:48: warning: suggest parentheses around arithmetic in operand of '|' [-Wparentheses]
+  747 |  (((1UL << NR_PAGEFLAGS) - 1) & ~__PG_HWPOISON | LRU_GEN_MASK | LRU_REFS_MASK)
+      |                                                ^
+../mm/page_alloc.c:1070:18: note: in expansion of macro 'PAGE_FLAGS_CHECK_AT_PREP'
+ 1070 |  page->flags &= ~PAGE_FLAGS_CHECK_AT_PREP;
+      |                  ^~~~~~~~~~~~~~~~~~~~~~~~
+In file included from ../include/uapi/linux/stddef.h:1,
+                 from ../include/linux/stddef.h:4,
+                 from ../mm/page_alloc.c:17:
+../mm/page_alloc.c: In function 'check_new_page_bad':
+../include/linux/page-flags.h:747:48: warning: suggest parentheses around arithmetic in operand of '|' [-Wparentheses]
+  747 |  (((1UL << NR_PAGEFLAGS) - 1) & ~__PG_HWPOISON | LRU_GEN_MASK | LRU_REFS_MASK)
+      |                                                ^
+../include/linux/compiler.h:184:42: note: in definition of macro 'unlikely'
+  184 | # define unlikely(x) __builtin_expect(!!(x), 0)
+      |                                          ^
+../mm/page_alloc.c:1710:29: note: in expansion of macro 'PAGE_FLAGS_CHECK_AT_PREP'
+ 1710 |  if (unlikely(page->flags & PAGE_FLAGS_CHECK_AT_PREP)) {
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~
+In file included from ../include/linux/page_ref.h:6,
+                 from ../include/linux/mm.h:26,
+                 from ../mm/page_alloc.c:18:
+../include/linux/page-flags.h:747:48: warning: suggest parentheses around arithmetic in operand of '|' [-Wparentheses]
+  747 |  (((1UL << NR_PAGEFLAGS) - 1) & ~__PG_HWPOISON | LRU_GEN_MASK | LRU_REFS_MASK)
+      |                                                ^
+../mm/page_alloc.c:1712:15: note: in expansion of macro 'PAGE_FLAGS_CHECK_AT_PREP'
+ 1712 |   bad_flags = PAGE_FLAGS_CHECK_AT_PREP;
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~
+In file included from ../include/uapi/linux/stddef.h:1,
+                 from ../include/linux/stddef.h:4,
+                 from ../mm/page_alloc.c:17:
+../mm/page_alloc.c: In function 'check_new_page':
+../include/linux/page-flags.h:747:48: warning: suggest parentheses around arithmetic in operand of '|' [-Wparentheses]
+  747 |  (((1UL << NR_PAGEFLAGS) - 1) & ~__PG_HWPOISON | LRU_GEN_MASK | LRU_REFS_MASK)
+      |                                                ^
+../include/linux/compiler.h:183:40: note: in definition of macro 'likely'
+  183 | # define likely(x) __builtin_expect(!!(x), 1)
+      |                                        ^
+../mm/page_alloc.c:1727:5: note: in expansion of macro 'PAGE_FLAGS_CHECK_AT_PREP'
+ 1727 |     PAGE_FLAGS_CHECK_AT_PREP|__PG_HWPOISON)))
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~
+  CC      kernel/sysctl.o
+  CC      fs/stat.o
+  CC      arch/arm64/kernel/smp_spin_table.o
+  CC      arch/arm64/kernel/topology.o
+  CC      fs/exec.o
+  AS      arch/arm64/kernel/smccc-call.o
+  CC      arch/arm64/kernel/sys32.o
+  CC      kernel/sysctl_binary.o
+  CC      mm/page-writeback.o
+  CC      arch/arm64/kernel/signal32.o
+  CC      kernel/capability.o
+  CC      fs/pipe.o
+  CC      kernel/ptrace.o
+  CC      mm/readahead.o
+  CC      arch/arm64/kernel/sys_compat.o
+  AS      arch/arm64/kernel/entry32.o
+  AS      arch/arm64/kernel/kuser32.o
+  CC      arch/arm64/kernel/arm64ksyms.o
+  CC      fs/namei.o
+  CC      kernel/user.o
+  CC      mm/swap.o
+  CC      arch/arm64/kernel/module.o
+  CC      kernel/signal.o
+  CC      arch/arm64/kernel/module-plts.o
+  CC      arch/arm64/kernel/perf_regs.o
+  CC      arch/arm64/kernel/perf_callchain.o
+  CC      arch/arm64/kernel/perf_event.o
+  CC      mm/truncate.o
+  CC      arch/arm64/kernel/perf_trace_counters.o
+  CC      fs/fcntl.o
+  CC      mm/vmscan.o
+  CC      arch/arm64/kernel/perf_trace_user.o
+  CC      kernel/sys.o
+  CC      fs/ioctl.o
+  CC      arch/arm64/kernel/hw_breakpoint.o
+../arch/arm64/kernel/hw_breakpoint.c: In function 'arch_bp_generic_fields':
+../arch/arm64/kernel/hw_breakpoint.c:364:5: note: parameter passing for argument of type 'struct arch_hw_breakpoint_ctrl' changed in GCC 9.1
+  364 | int arch_bp_generic_fields(struct arch_hw_breakpoint_ctrl ctrl,
+      |     ^~~~~~~~~~~~~~~~~~~~~~
+  AS      arch/arm64/kernel/sleep.o
+  CC      arch/arm64/kernel/suspend.o
+  CC      fs/readdir.o
+  CC      arch/arm64/kernel/cpuidle.o
+  CC      arch/arm64/kernel/bootinfo.o
+  CC      kernel/kmod.o
+  CC      fs/select.o
+  CC      arch/arm64/kernel/pci.o
+  CC      arch/arm64/kernel/armv8_deprecated.o
+  CC      kernel/workqueue.o
+  CC      arch/arm64/kernel/kaslr.o
+  CC      arch/arm64/kernel/ssbd.o
+  CC      fs/dcache.o
+  LD      arch/arm64/kernel/probes/built-in.o
+  OBJCOPY arch/arm64/kernel/vdso/vdso.so
+  AS      arch/arm64/kernel/vdso/vdso.o
+  LD      arch/arm64/kernel/vdso/built-in.o
+  OBJCOPY arch/arm64/kernel/vdso32/vdso.so
+  AS      arch/arm64/kernel/vdso32/vdso.o
+  LD      arch/arm64/kernel/vdso32/built-in.o
+  AS      arch/arm64/kernel/head.o
+  LDS     arch/arm64/kernel/vmlinux.lds
+  LD      arch/arm64/kernel/built-in.o
+  LD      ipc/built-in.o
+  CC      mm/shmem.o
+  CC      kernel/pid.o
+  CC      fs/inode.o
+  CC      kernel/task_work.o
+  CC      mm/util.o
+  CC      kernel/extable.o
+  CC      kernel/params.o
+  CC      security/integrity/iint.o
+  CC      mm/mmzone.o
+  CC      mm/vmstat.o
+  CC      security/integrity/integrity_audit.o
+  CC      fs/attr.o
+  CC      kernel/kthread.o
+  LD      security/integrity/integrity.o
+  LD      security/integrity/built-in.o
+  CC      security/keys/gc.o
+  CC      fs/bad_inode.o
+  CC      security/keys/key.o
+  CC      fs/file.o
+  CC      kernel/sys_ni.o
+  CC      kernel/nsproxy.o
+  CC      mm/backing-dev.o
+  CC      security/keys/keyring.o
+  CC      kernel/notifier.o
+  CC      fs/filesystems.o
+  CC      mm/mm_init.o
+  CC      kernel/ksysfs.o
+  CC      security/keys/keyctl.o
+  CC      kernel/cred.o
+  CC      mm/mmu_context.o
+  CC      fs/namespace.o
+  CC      mm/percpu.o
+  CC      security/keys/permission.o
+  CC      kernel/reboot.o
+  CC      security/keys/process_keys.o
+  CC      kernel/async.o
+  CC      security/keys/request_key.o
+  CC      mm/slab_common.o
+  CC      kernel/range.o
+  CC      kernel/smpboot.o
+  CC      security/keys/request_key_auth.o
+  CC      fs/seq_file.o
+  CC      security/keys/user_defined.o
+  CC      kernel/ucount.o
+  CC      security/keys/compat.o
+  CC      fs/xattr.o
+  CC      kernel/groups.o
+  CC      security/keys/proc.o
+  CC      mm/compaction.o
+  CC      security/keys/sysctl.o
+  LD      security/keys/built-in.o
+  CC      security/pfe/pfk.o
+  CC      kernel/bpf/core.o
+  CC      fs/libfs.o
+  CC      security/pfe/pfk_kc.o
+  CC      security/pfe/pfk_ice.o
+  CC      fs/fs-writeback.o
+  CC      kernel/bpf/syscall.o
+  CC      security/pfe/pfk_ext4.o
+  CC      mm/vmacache.o
+  CC      security/pfe/pfk_f2fs.o
+  CC      mm/interval_tree.o
+  LD      security/pfe/built-in.o
+  GEN     security/selinux/flask.h security/selinux/av_permissions.h
+  CC      security/selinux/avc.o
+  CC      mm/list_lru.o
+  CC      kernel/bpf/verifier.o
+  CC      mm/workingset.o
+  CC      security/selinux/hooks.o
+  CC      fs/pnode.o
+  CC      mm/debug.o
+  CC      fs/splice.o
+  CC      mm/gup.o
+  CC      kernel/bpf/inode.o
+  CC      mm/highmem.o
+  CC      fs/sync.o
+  CC      mm/memory.o
+  CC      kernel/bpf/helpers.o
+  CC      security/selinux/selinuxfs.o
+  CC      fs/utimes.o
+  CC      kernel/bpf/hashtab.o
+  CC      fs/stack.o
+  CC      fs/fs_struct.o
+  CC      security/selinux/netlink.o
+  CC      kernel/bpf/arraymap.o
+  CC      fs/statfs.o
+  CC      security/selinux/nlmsgtab.o
+  CC      kernel/bpf/percpu_freelist.o
+  CC      security/selinux/netif.o
+  CC      fs/fs_pin.o
+  CC      kernel/bpf/stackmap.o
+  CC      mm/mincore.o
+  CC      fs/nsfs.o
+  CC      security/selinux/netnode.o
+  CC      mm/mlock.o
+  CC      fs/buffer.o
+  CC      kernel/bpf/cgroup.o
+  CC      security/selinux/netport.o
+  CC      mm/mmap.o
+  LD      kernel/bpf/built-in.o
+  CC      kernel/events/core.o
+  CC      security/selinux/exports.o
+  CC      security/selinux/ss/ebitmap.o
+  CC      fs/block_dev.o
+  CC      security/selinux/ss/hashtab.o
+  CC      security/selinux/ss/symtab.o
+  CC      mm/mprotect.o
+  CC      security/selinux/ss/sidtab.o
+  CC      mm/mremap.o
+  CC      security/selinux/ss/avtab.o
+  CC      fs/direct-io.o
+  CC      mm/msync.o
+  CC      security/selinux/ss/policydb.o
+  CC      mm/rmap.o
+../mm/rmap.c: In function 'page_referenced_one':
+../mm/rmap.c:949:31: warning: unused variable 'pvmw' [-Wunused-variable]
+  949 |   struct page_vma_mapped_walk pvmw = {
+      |                               ^~~~
+  CC      fs/mpage.o
+  CC      mm/vmalloc.o
+  CC      kernel/events/ring_buffer.o
+  CC      security/selinux/ss/services.o
+  CC      kernel/events/callchain.o
+  CC      fs/proc_namespace.o
+  CC      kernel/events/hw_breakpoint.o
+  CC      mm/pagewalk.o
+  CC      fs/cifs/cifsfs.o
+  CC      mm/pgtable-generic.o
+  LD      kernel/events/built-in.o
+  CC      kernel/irq/irqdesc.o
+  CC      security/selinux/ss/conditional.o
+  CC      mm/process_vm_access.o
+  CC      fs/cifs/cifssmb.o
+  CC      mm/showmem.o
+  CC      kernel/irq/handle.o
+  CC      mm/vmpressure.o
+  CC      security/selinux/ss/mls.o
+  CC      mm/init-mm.o
+  CC      kernel/irq/manage.o
+  CC      mm/nobootmem.o
+  CC      security/selinux/ss/status.o
+  CC      mm/fadvise.o
+  CC      security/selinux/netlabel.o
+  CC      kernel/irq/spurious.o
+  CC      mm/madvise.o
+  CC      fs/cifs/cifs_debug.o
+  CC      kernel/irq/resend.o
+  LD      security/selinux/selinux.o
+  CC      kernel/irq/chip.o
+  LD      security/selinux/built-in.o
+  CC      security/smack/smack_lsm.o
+  CC      mm/memblock.o
+  CC      fs/cifs/connect.o
+  CC      kernel/irq/dummychip.o
+  CC      mm/page_io.o
+  CC      kernel/irq/devres.o
+  CC      mm/swap_state.o
+  CC      security/smack/smack_access.o
+  CC      kernel/irq/autoprobe.o
+  CC      mm/swapfile.o
+  CC      fs/cifs/dir.o
+  CC      kernel/irq/irqdomain.o
+  CC      security/smack/smackfs.o
+  CC      fs/cifs/file.o
+  CC      kernel/irq/proc.o
+  CC      kernel/irq/cpuhotplug.o
+  CC      mm/swap_ratio.o
+  LD      security/smack/smack.o
+  LD      security/smack/built-in.o
+  CC      security/commoncap.o
+  CC      kernel/irq/pm.o
+  CC      mm/dmapool.o
+  CC      kernel/irq/msi.o
+  CC      security/min_addr.o
+  CC      mm/sparse.o
+  CC      security/security.o
+  CC      kernel/irq/affinity.o
+  CC      mm/sparse-vmemmap.o
+  CC      fs/cifs/inode.o
+  LD      kernel/irq/built-in.o
+  LD      kernel/livepatch/built-in.o
+  CC      kernel/locking/mutex.o
+  CC      mm/slub.o
+  CC      kernel/locking/semaphore.o
+  CC      fs/cifs/link.o
+  CC      kernel/locking/rwsem.o
+  CC      security/lsm_audit.o
+  CC      kernel/locking/percpu-rwsem.o
+  CC      fs/cifs/misc.o
+  CC      kernel/locking/spinlock.o
+  LD      security/built-in.o
+  CC      fs/configfs/inode.o
+  CC      mm/migrate.o
+  CC      kernel/locking/osq_lock.o
+  CC      fs/configfs/file.o
+  CC      kernel/locking/rtmutex.o
+  CC      fs/cifs/netmisc.o
+  CC      fs/configfs/dir.o
+  CC      kernel/locking/rwsem-xadd.o
+  CC      fs/cifs/smbencrypt.o
+  CC      mm/page_counter.o
+  CC      kernel/locking/qrwlock.o
+  CC      mm/memcontrol.o
+  CC      fs/configfs/symlink.o
+  LD      kernel/locking/built-in.o
+  CC      kernel/power/qos.o
+  CC      fs/cifs/transport.o
+  CC      fs/configfs/mount.o
+  CC      fs/configfs/item.o
+  CC      fs/cifs/asn1.o
+  CC      kernel/power/main.o
+  LD      fs/configfs/configfs.o
+  LD      fs/configfs/built-in.o
+  CC      crypto/api.o
+  CC      kernel/power/process.o
+  CC      fs/cifs/cifs_unicode.o
+  CC      crypto/cipher.o
+  CC      kernel/power/suspend.o
+  CC      fs/cifs/nterr.o
+  CC      crypto/compress.o
+  CC      fs/cifs/cifsencrypt.o
+  CC      crypto/memneq.o
+  CC      kernel/power/wakelock.o
+  CC      mm/swap_cgroup.o
+  CC      crypto/crypto_wq.o
+  CC      kernel/power/poweroff.o
+  CC      fs/cifs/readdir.o
+  CC      mm/cleancache.o
+  CC      kernel/power/wakeup_reason.o
+  CC      crypto/algapi.o
+  LD      kernel/power/built-in.o
+  CC      mm/page_isolation.o
+  CC      kernel/printk/printk.o
+  CC      fs/cifs/ioctl.o
+  CC      mm/zsmalloc.o
+  CC      fs/cifs/sess.o
+  CC      crypto/scatterwalk.o
+  LD      kernel/printk/built-in.o
+  CC      kernel/rcu/update.o
+  CC      crypto/proc.o
+  CC      mm/early_ioremap.o
+  CC      fs/cifs/export.o
+  CC      crypto/aead.o
+  CC      mm/cma.o
+  CC      kernel/rcu/sync.o
+  CC      kernel/rcu/srcu.o
+  CC      fs/cifs/smb1ops.o
+  CC      kernel/rcu/tree.o
+  CC      crypto/ablkcipher.o
+  CC      mm/usercopy.o
+  CC      fs/cifs/winucase.o
+  LD      fs/cifs/cifs.o
+  LD      fs/cifs/built-in.o
+  CC      fs/crypto/crypto.o
+  LD      mm/built-in.o
+  CC      crypto/blkcipher.o
+  CC      kernel/sched/core.o
+  CC      fs/crypto/fname.o
+../kernel/sched/core.c: In function 'sched_fork':
+../kernel/sched/core.c:2512:2: warning: ISO C90 forbids mixed declarations and code [-Wdeclaration-after-statement]
+ 2512 |  unsigned long flags;
+      |  ^~~~~~~~
+  CC      crypto/skcipher.o
+  CC      fs/crypto/hooks.o
+  LD      kernel/rcu/built-in.o
+  CC      fs/crypto/keyinfo.o
+  CC      block/bio.o
+  CC      crypto/seqiv.o
+  CC      crypto/echainiv.o
+  CC      fs/crypto/policy.o
+  CC      crypto/ahash.o
+  CC      block/elevator.o
+  CC      fs/crypto/bio.o
+  CC      crypto/shash.o
+  CC      fs/crypto/fscrypt_ice.o
+  CC      block/blk-core.o
+  LD      fs/crypto/fscrypto.o
+  LD      fs/crypto/built-in.o
+  CC      fs/debugfs/inode.o
+  CC      crypto/akcipher.o
+  CC      fs/debugfs/file.o
+  CC      crypto/kpp.o
+  CC      crypto/algboss.o
+  LD      fs/debugfs/debugfs.o
+  LD      fs/debugfs/built-in.o
+  CC      fs/devpts/inode.o
+  CC      crypto/testmgr.o
+  LD      fs/devpts/devpts.o
+  LD      fs/devpts/built-in.o
+  CC      fs/ecryptfs/dentry.o
+  CC      kernel/sched/loadavg.o
+  CC      block/blk-tag.o
+  CC      fs/ecryptfs/file.o
+  CC      crypto/cmac.o
+  CC      fs/ecryptfs/inode.o
+  CC      kernel/sched/clock.o
+  CC      crypto/hmac.o
+  CC      block/blk-sysfs.o
+  CC      kernel/sched/cputime.o
+  CC      crypto/xcbc.o
+  CC      fs/ecryptfs/main.o
+  CC      block/blk-flush.o
+  CC      crypto/crypto_null.o
+  CC      kernel/sched/idle_task.o
+  CC      fs/ecryptfs/super.o
+  CC      kernel/sched/fair.o
+  CC      block/blk-settings.o
+  CC      crypto/md4.o
+  CC      fs/ecryptfs/mmap.o
+  CC      crypto/md5.o
+../kernel/sched/fair.c: In function 'update_curr':
+../kernel/sched/fair.c:893:2: warning: 'delta_exec' is used uninitialized in this function [-Wuninitialized]
+  893 |  update_curr_bore(task_of(curr), delta_exec);
+      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  CC      block/blk-ioc.o
+  CC      fs/ecryptfs/read_write.o
+  CC      crypto/sha1_generic.o
+  CC      fs/ecryptfs/crypto.o
+  CC      block/blk-map.o
+  CC      crypto/sha256_generic.o
+  CC      block/blk-exec.o
+  CC      fs/ecryptfs/keystore.o
+  CC      block/blk-merge.o
+  CC      crypto/sha512_generic.o
+  CC      fs/ecryptfs/kthread.o
+  CC      crypto/gf128mul.o
+  CC      fs/ecryptfs/debug.o
+  CC      block/blk-softirq.o
+  CC      fs/ecryptfs/messaging.o
+  CC      crypto/ecb.o
+  CC      block/blk-timeout.o
+  CC      crypto/cbc.o
+  CC      fs/ecryptfs/miscdev.o
+  CC      crypto/cts.o
+  CC      block/blk-lib.o
+  LD      fs/ecryptfs/ecryptfs.o
+  LD      fs/ecryptfs/built-in.o
+  CC      fs/erofs/super.o
+  CC      crypto/xts.o
+  CC      block/blk-mq.o
+  CC      fs/erofs/inode.o
+  CC      crypto/ctr.o
+  CC      fs/erofs/data.o
+  CC      crypto/gcm.o
+  CC      kernel/sched/rt.o
+  CC      fs/erofs/namei.o
+  CC      block/blk-mq-tag.o
+  CC      crypto/cryptd.o
+  CC      fs/erofs/dir.o
+  CC      fs/erofs/utils.o
+  CC      block/blk-mq-sysfs.o
+  CC      kernel/sched/deadline.o
+  CC      fs/erofs/pcpubuf.o
+  CC      crypto/des_generic.o
+  CC      fs/erofs/xattr.o
+  CC      block/blk-mq-cpumap.o
+  CC      kernel/sched/stop_task.o
+  CC      crypto/twofish_generic.o
+  CC      block/ioctl.o
+  CC      fs/erofs/decompressor.o
+  CC      kernel/sched/wait.o
+  CC      crypto/twofish_common.o
+  CC      fs/erofs/zmap.o
+  CC      kernel/sched/swait.o
+  CC      block/genhd.o
+  CC      crypto/aes_generic.o
+  CC      fs/erofs/zdata.o
+  CC      kernel/sched/completion.o
+  CC      kernel/sched/idle.o
+  CC      crypto/arc4.o
+  CC      fs/erofs/erofs_lz4.o
+  CC      block/scsi_ioctl.o
+../fs/erofs/erofs_lz4.c: In function 'LZ4_arm64_decompress_safe_partial':
+../fs/erofs/erofs_lz4.c:3307:10: warning: unused variable 'ret' [-Wunused-variable]
+ 3307 |  ssize_t ret;
+      |          ^~~
+../fs/erofs/erofs_lz4.c: In function 'LZ4_arm64_decompress_safe':
+../fs/erofs/erofs_lz4.c:3332:10: warning: unused variable 'ret' [-Wunused-variable]
+ 3332 |  ssize_t ret;
+      |          ^~~
+  CC      kernel/sched/cpupri.o
+  CC      crypto/deflate.o
+  CC      crypto/crc32c_generic.o
+  CC      kernel/sched/cpudeadline.o
+  CC      kernel/sched/energy.o
+  CC      crypto/crc32_generic.o
+  CC      block/partition-generic.o
+  CC      crypto/authenc.o
+  CC      kernel/sched/sched_avg.o
+../fs/erofs/erofs_lz4.c: In function 'LZ4_compress_fast':
+../fs/erofs/erofs_lz4.c:1736:1: warning: the frame size of 16432 bytes is larger than 2048 bytes [-Wframe-larger-than=]
+ 1736 | }
+      | ^
+../fs/erofs/erofs_lz4.c: In function 'LZ4_compress_destSize':
+../fs/erofs/erofs_lz4.c:1819:1: warning: the frame size of 16432 bytes is larger than 2048 bytes [-Wframe-larger-than=]
+ 1819 | }
+      | ^
+  CC      block/ioprio.o
+  CC      kernel/sched/walt.o
+  CC      crypto/authencesn.o
+  CC      block/badblocks.o
+  CC      crypto/lzo.o
+  CC      crypto/rng.o
+  CC      block/partitions/check.o
+  LD      fs/erofs/erofs.o
+  LD      fs/erofs/built-in.o
+  LD      fs/exofs/built-in.o
+  CC      block/partitions/msdos.o
+  CC      fs/ext4/balloc.o
+  CC      crypto/ansi_cprng.o
+  CC      kernel/sched/boost.o
+  CC      block/partitions/efi.o
+  CC      crypto/drbg.o
+  CC      kernel/sched/auto_group.o
+  CC      fs/ext4/bitmap.o
+  LD      block/partitions/built-in.o
+  CC      block/bounce.o
+  CC      crypto/jitterentropy.o
+  CC      fs/ext4/dir.o
+  CC      crypto/jitterentropy-kcapi.o
+  CC      kernel/sched/stats.o
+  CC      crypto/ghash-generic.o
+  CC      block/bsg.o
+  CC      kernel/sched/bore.o
+  CC      fs/ext4/file.o
+../kernel/sched/bore.c: In function 'reweight_task_by_prio':
+../kernel/sched/bore.c:93:3: error: implicit declaration of function 'reweight_entity' [-Werror=implicit-function-declaration]
+   93 |   reweight_entity(cfs_rq_of(se), se, weight);
+      |   ^~~~~~~~~~~~~~~
+../kernel/sched/bore.c: At top level:
+../kernel/sched/bore.c:160:47: error: 'bore_bc' defined as wrong kind of tag
+  160 | static inline bool burst_cache_expired(struct bore_bc *bc, u64 now) {
+      |                                               ^~~~~~~
+../kernel/sched/bore.c:160:47: warning: 'struct bore_bc' declared inside parameter list will not be visible outside of this definition or declaration
+../kernel/sched/bore.c: In function 'burst_cache_expired':
+../kernel/sched/bore.c:161:9: error: variable 'bc_val' has initializer but incomplete type
+  161 |  struct bore_bc bc_val = { .value = READ_ONCE(bc->value) };
+      |         ^~~~~~~
+../kernel/sched/bore.c:161:29: error: 'struct bore_bc' has no member named 'value'
+  161 |  struct bore_bc bc_val = { .value = READ_ONCE(bc->value) };
+      |                             ^~~~~
+In file included from ../include/uapi/linux/stddef.h:1,
+                 from ../include/linux/stddef.h:4,
+                 from ../include/uapi/linux/posix_types.h:4,
+                 from ../include/uapi/linux/types.h:13,
+                 from ../include/linux/types.h:5,
+                 from ../include/linux/sched/bore.h:4,
+                 from ../include/linux/sched.h:7,
+                 from ../kernel/sched/bore.c:5:
+../kernel/sched/bore.c:161:49: error: dereferencing pointer to incomplete type 'struct bore_bc'
+  161 |  struct bore_bc bc_val = { .value = READ_ONCE(bc->value) };
+      |                                                 ^~
+../include/linux/compiler.h:327:17: note: in definition of macro '__READ_ONCE'
+  327 |  union { typeof(x) __val; char __c[1]; } __u;   \
+      |                 ^
+../kernel/sched/bore.c:161:37: note: in expansion of macro 'READ_ONCE'
+  161 |  struct bore_bc bc_val = { .value = READ_ONCE(bc->value) };
+      |                                     ^~~~~~~~~
+../include/linux/compiler.h:326:1: warning: excess elements in struct initializer
+  326 | ({         \
+      | ^
+../include/linux/compiler.h:334:22: note: in expansion of macro '__READ_ONCE'
+  334 | #define READ_ONCE(x) __READ_ONCE(x, 1)
+      |                      ^~~~~~~~~~~
+../kernel/sched/bore.c:161:37: note: in expansion of macro 'READ_ONCE'
+  161 |  struct bore_bc bc_val = { .value = READ_ONCE(bc->value) };
+      |                                     ^~~~~~~~~
+../include/linux/compiler.h:326:1: note: (near initialization for 'bc_val')
+  326 | ({         \
+      | ^
+../include/linux/compiler.h:334:22: note: in expansion of macro '__READ_ONCE'
+  334 | #define READ_ONCE(x) __READ_ONCE(x, 1)
+      |                      ^~~~~~~~~~~
+../kernel/sched/bore.c:161:37: note: in expansion of macro 'READ_ONCE'
+  161 |  struct bore_bc bc_val = { .value = READ_ONCE(bc->value) };
+      |                                     ^~~~~~~~~
+../kernel/sched/bore.c:161:17: error: storage size of 'bc_val' isn't known
+  161 |  struct bore_bc bc_val = { .value = READ_ONCE(bc->value) };
+      |                 ^~~~~~
+../kernel/sched/bore.c:161:17: warning: unused variable 'bc_val' [-Wunused-variable]
+../kernel/sched/bore.c: At top level:
+../kernel/sched/bore.c:166:39: error: 'bore_bc' defined as wrong kind of tag
+  166 | static void update_burst_cache(struct bore_bc *bc,
+      |                                       ^~~~~~~
+../kernel/sched/bore.c:166:39: warning: 'struct bore_bc' declared inside parameter list will not be visible outside of this definition or declaration
+../kernel/sched/bore.c: In function 'update_burst_cache':
+../kernel/sched/bore.c:171:9: error: variable 'new_bc' has initializer but incomplete type
+  171 |  struct bore_bc new_bc = {
+      |         ^~~~~~~
+../kernel/sched/bore.c:172:4: error: 'struct bore_bc' has no member named 'penalty'
+  172 |   .penalty = max(average, (u32)p->bore.penalty),
+      |    ^~~~~~~
+In file included from ../include/linux/sched.h:18,
+                 from ../kernel/sched/bore.c:5:
+../include/linux/kernel.h:748:41: warning: excess elements in struct initializer
+  748 | #define __max(t1, t2, max1, max2, x, y) ({  \
+      |                                         ^
+../include/linux/kernel.h:754:2: note: in expansion of macro '__max'
+  754 |  __max(typeof(x), typeof(y),   \
+      |  ^~~~~
+../kernel/sched/bore.c:172:14: note: in expansion of macro 'max'
+  172 |   .penalty = max(average, (u32)p->bore.penalty),
+      |              ^~~
+../include/linux/kernel.h:748:41: note: (near initialization for 'new_bc')
+  748 | #define __max(t1, t2, max1, max2, x, y) ({  \
+      |                                         ^
+../include/linux/kernel.h:754:2: note: in expansion of macro '__max'
+  754 |  __max(typeof(x), typeof(y),   \
+      |  ^~~~~
+../kernel/sched/bore.c:172:14: note: in expansion of macro 'max'
+  172 |   .penalty = max(average, (u32)p->bore.penalty),
+      |              ^~~
+../kernel/sched/bore.c:173:4: error: 'struct bore_bc' has no member named 'timestamp'
+  173 |   .timestamp = now >> BORE_BC_TIMESTAMP_SHIFT
+      |    ^~~~~~~~~
+../kernel/sched/bore.c:173:16: warning: excess elements in struct initializer
+  173 |   .timestamp = now >> BORE_BC_TIMESTAMP_SHIFT
+      |                ^~~
+../kernel/sched/bore.c:173:16: note: (near initialization for 'new_bc')
+../kernel/sched/bore.c:171:17: error: storage size of 'new_bc' isn't known
+  171 |  struct bore_bc new_bc = {
+      |                 ^~~~~~
+In file included from ../include/uapi/linux/stddef.h:1,
+                 from ../include/linux/stddef.h:4,
+                 from ../include/uapi/linux/posix_types.h:4,
+                 from ../include/uapi/linux/types.h:13,
+                 from ../include/linux/types.h:5,
+                 from ../include/linux/sched/bore.h:4,
+                 from ../include/linux/sched.h:7,
+                 from ../kernel/sched/bore.c:5:
+../kernel/sched/bore.c:175:15: error: dereferencing pointer to incomplete type 'struct bore_bc'
+  175 |  WRITE_ONCE(bc->value, new_bc.value);
+      |               ^~
+../include/linux/compiler.h:351:17: note: in definition of macro 'WRITE_ONCE'
+  351 |  union { typeof(x) __val; char __c[1]; } __u = \
+      |                 ^
+../kernel/sched/bore.c:171:17: warning: unused variable 'new_bc' [-Wunused-variable]
+  171 |  struct bore_bc new_bc = {
+      |                 ^~~~~~
+../kernel/sched/bore.c: In function 'inherit_from_parent':
+../kernel/sched/bore.c:180:9: error: 'bore_bc' defined as wrong kind of tag
+  180 |  struct bore_bc bc_val;
+      |         ^~~~~~~
+../kernel/sched/bore.c:180:17: error: storage size of 'bc_val' isn't known
+  180 |  struct bore_bc bc_val;
+      |                 ^~~~~~
+../kernel/sched/bore.c:186:5: error: assignment to 'struct bore_bc *' from incompatible pointer type 'union bore_bc *' [-Werror=incompatible-pointer-types]
+  186 |  bc = &parent->bore.subtree;
+      |     ^
+../kernel/sched/bore.c:188:26: error: passing argument 1 of 'burst_cache_expired' from incompatible pointer type [-Werror=incompatible-pointer-types]
+  188 |  if (burst_cache_expired(bc, now)) {
+      |                          ^~
+      |                          |
+      |                          struct bore_bc *
+../kernel/sched/bore.c:160:56: note: expected 'struct bore_bc *' but argument is of type 'struct bore_bc *'
+  160 | static inline bool burst_cache_expired(struct bore_bc *bc, u64 now) {
+      |                                        ~~~~~~~~~~~~~~~~^~
+../kernel/sched/bore.c:200:22: error: passing argument 1 of 'update_burst_cache' from incompatible pointer type [-Werror=incompatible-pointer-types]
+  200 |   update_burst_cache(bc, parent, count, total, now);
+      |                      ^~
+      |                      |
+      |                      struct bore_bc *
+../kernel/sched/bore.c:166:48: note: expected 'struct bore_bc *' but argument is of type 'struct bore_bc *'
+  166 | static void update_burst_cache(struct bore_bc *bc,
+      |                                ~~~~~~~~~~~~~~~~^~
+In file included from ../include/uapi/linux/stddef.h:1,
+                 from ../include/linux/stddef.h:4,
+                 from ../include/uapi/linux/posix_types.h:4,
+                 from ../include/uapi/linux/types.h:13,
+                 from ../include/linux/types.h:5,
+                 from ../include/linux/sched/bore.h:4,
+                 from ../include/linux/sched.h:7,
+                 from ../kernel/sched/bore.c:5:
+../kernel/sched/bore.c:203:29: error: dereferencing pointer to incomplete type 'struct bore_bc'
+  203 |  bc_val.value = READ_ONCE(bc->value);
+      |                             ^~
+../include/linux/compiler.h:327:17: note: in definition of macro '__READ_ONCE'
+  327 |  union { typeof(x) __val; char __c[1]; } __u;   \
+      |                 ^
+../kernel/sched/bore.c:203:17: note: in expansion of macro 'READ_ONCE'
+  203 |  bc_val.value = READ_ONCE(bc->value);
+      |                 ^~~~~~~~~
+../kernel/sched/bore.c:180:17: warning: unused variable 'bc_val' [-Wunused-variable]
+  180 |  struct bore_bc bc_val;
+      |                 ^~~~~~
+../kernel/sched/bore.c: In function 'inherit_from_ancestor_hub':
+../kernel/sched/bore.c:209:9: error: 'bore_bc' defined as wrong kind of tag
+  209 |  struct bore_bc bc_val;
+      |         ^~~~~~~
+../kernel/sched/bore.c:209:17: error: storage size of 'bc_val' isn't known
+  209 |  struct bore_bc bc_val;
+      |                 ^~~~~~
+../kernel/sched/bore.c:225:5: error: assignment to 'struct bore_bc *' from incompatible pointer type 'union bore_bc *' [-Werror=incompatible-pointer-types]
+  225 |  bc = &ancestor->bore.subtree;
+      |     ^
+../kernel/sched/bore.c:227:26: error: passing argument 1 of 'burst_cache_expired' from incompatible pointer type [-Werror=incompatible-pointer-types]
+  227 |  if (burst_cache_expired(bc, now)) {
+      |                          ^~
+      |                          |
+      |                          struct bore_bc *
+../kernel/sched/bore.c:160:56: note: expected 'struct bore_bc *' but argument is of type 'struct bore_bc *'
+  160 | static inline bool burst_cache_expired(struct bore_bc *bc, u64 now) {
+      |                                        ~~~~~~~~~~~~~~~~^~
+../kernel/sched/bore.c:249:22: error: passing argument 1 of 'update_burst_cache' from incompatible pointer type [-Werror=incompatible-pointer-types]
+  249 |   update_burst_cache(bc, ancestor, count, total, now);
+      |                      ^~
+      |                      |
+      |                      struct bore_bc *
+../kernel/sched/bore.c:166:48: note: expected 'struct bore_bc *' but argument is of type 'struct bore_bc *'
+  166 | static void update_burst_cache(struct bore_bc *bc,
+      |                                ~~~~~~~~~~~~~~~~^~
+In file included from ../include/uapi/linux/stddef.h:1,
+                 from ../include/linux/stddef.h:4,
+                 from ../include/uapi/linux/posix_types.h:4,
+                 from ../include/uapi/linux/types.h:13,
+                 from ../include/linux/types.h:5,
+                 from ../include/linux/sched/bore.h:4,
+                 from ../include/linux/sched.h:7,
+                 from ../kernel/sched/bore.c:5:
+../kernel/sched/bore.c:252:29: error: dereferencing pointer to incomplete type 'struct bore_bc'
+  252 |  bc_val.value = READ_ONCE(bc->value);
+      |                             ^~
+../include/linux/compiler.h:327:17: note: in definition of macro '__READ_ONCE'
+  327 |  union { typeof(x) __val; char __c[1]; } __u;   \
+      |                 ^
+../kernel/sched/bore.c:252:17: note: in expansion of macro 'READ_ONCE'
+  252 |  bc_val.value = READ_ONCE(bc->value);
+      |                 ^~~~~~~~~
+../kernel/sched/bore.c:209:17: warning: unused variable 'bc_val' [-Wunused-variable]
+  209 |  struct bore_bc bc_val;
+      |                 ^~~~~~
+../kernel/sched/bore.c: In function 'inherit_from_thread_group':
+../kernel/sched/bore.c:257:9: error: 'bore_bc' defined as wrong kind of tag
+  257 |  struct bore_bc bc_val;
+      |         ^~~~~~~
+../kernel/sched/bore.c:257:17: error: storage size of 'bc_val' isn't known
+  257 |  struct bore_bc bc_val;
+      |                 ^~~~~~
+../kernel/sched/bore.c:259:23: error: initialization of 'struct bore_bc *' from incompatible pointer type 'union bore_bc *' [-Werror=incompatible-pointer-types]
+  259 |  struct bore_bc *bc = &leader->bore.group;
+      |                       ^
+../kernel/sched/bore.c:261:26: error: passing argument 1 of 'burst_cache_expired' from incompatible pointer type [-Werror=incompatible-pointer-types]
+  261 |  if (burst_cache_expired(bc, now)) {
+      |                          ^~
+      |                          |
+      |                          struct bore_bc *
+../kernel/sched/bore.c:160:56: note: expected 'struct bore_bc *' but argument is of type 'struct bore_bc *'
+  160 | static inline bool burst_cache_expired(struct bore_bc *bc, u64 now) {
+      |                                        ~~~~~~~~~~~~~~~~^~
+../kernel/sched/bore.c:274:22: error: passing argument 1 of 'update_burst_cache' from incompatible pointer type [-Werror=incompatible-pointer-types]
+  274 |   update_burst_cache(bc, leader, count, total, now);
+      |                      ^~
+      |                      |
+      |                      struct bore_bc *
+../kernel/sched/bore.c:166:48: note: expected 'struct bore_bc *' but argument is of type 'struct bore_bc *'
+  166 | static void update_burst_cache(struct bore_bc *bc,
+      |                                ~~~~~~~~~~~~~~~~^~
+In file included from ../include/uapi/linux/stddef.h:1,
+                 from ../include/linux/stddef.h:4,
+                 from ../include/uapi/linux/posix_types.h:4,
+                 from ../include/uapi/linux/types.h:13,
+                 from ../include/linux/types.h:5,
+                 from ../include/linux/sched/bore.h:4,
+                 from ../include/linux/sched.h:7,
+                 from ../kernel/sched/bore.c:5:
+../kernel/sched/bore.c:277:29: error: dereferencing pointer to incomplete type 'struct bore_bc'
+  277 |  bc_val.value = READ_ONCE(bc->value);
+      |                             ^~
+../include/linux/compiler.h:327:17: note: in definition of macro '__READ_ONCE'
+  327 |  union { typeof(x) __val; char __c[1]; } __u;   \
+      |                 ^
+../kernel/sched/bore.c:277:17: note: in expansion of macro 'READ_ONCE'
+  277 |  bc_val.value = READ_ONCE(bc->value);
+      |                 ^~~~~~~~~
+../kernel/sched/bore.c:257:17: warning: unused variable 'bc_val' [-Wunused-variable]
+  257 |  struct bore_bc bc_val;
+      |                 ^~~~~~
+../kernel/sched/bore.c: In function 'sched_init_bore':
+../kernel/sched/bore.c:331:3: error: 'SCHED_BORE_PROGNAME' undeclared (first use in this function)
+  331 |   SCHED_BORE_PROGNAME, SCHED_BORE_VERSION, SCHED_BORE_AUTHOR);
+      |   ^~~~~~~~~~~~~~~~~~~
+../kernel/sched/bore.c:331:3: note: each undeclared identifier is reported only once for each function it appears in
+../kernel/sched/bore.c:331:24: error: 'SCHED_BORE_VERSION' undeclared (first use in this function)
+  331 |   SCHED_BORE_PROGNAME, SCHED_BORE_VERSION, SCHED_BORE_AUTHOR);
+      |                        ^~~~~~~~~~~~~~~~~~
+../kernel/sched/bore.c:331:44: error: 'SCHED_BORE_AUTHOR' undeclared (first use in this function)
+  331 |   SCHED_BORE_PROGNAME, SCHED_BORE_VERSION, SCHED_BORE_AUTHOR);
+      |                                            ^~~~~~~~~~~~~~~~~
+../kernel/sched/bore.c: In function 'inherit_from_thread_group':
+../kernel/sched/bore.c:279:1: warning: control reaches end of non-void function [-Wreturn-type]
+  279 | }
+      | ^
+../kernel/sched/bore.c: In function 'inherit_from_ancestor_hub':
+../kernel/sched/bore.c:254:1: warning: control reaches end of non-void function [-Wreturn-type]
+  254 | }
+      | ^
+../kernel/sched/bore.c: In function 'inherit_from_parent':
+../kernel/sched/bore.c:205:1: warning: control reaches end of non-void function [-Wreturn-type]
+  205 | }
+      | ^
+cc1: some warnings being treated as errors
+make[3]: *** [../scripts/Makefile.build:342: kernel/sched/bore.o] Error 1
+make[2]: *** [../scripts/Makefile.build:656: kernel/sched] Error 2
+make[1]: *** [/__w/Elfa-Kernel/Elfa-Kernel/device_kernel/Makefile:1138: kernel] Error 2
+make[1]: *** Waiting for unfinished jobs....
+  CC      fs/f2fs/dir.o
+  CC      crypto/ablk_helper.o
+  CC      fs/ext4/fsync.o
+  CC      block/noop-iosched.o
+  LD      crypto/crypto.o
+  LD      crypto/crypto_algapi.o
+  LD      crypto/crypto_blkcipher.o
+  LD      crypto/crypto_hash.o
+  LD      crypto/cryptomgr.o
+  LD      crypto/jitterentropy_rng.o
+  LD      crypto/built-in.o
+  CC      block/cfq-iosched.o
+  CC      fs/ext4/ialloc.o
+  CC      fs/fat/cache.o
+  CC      fs/f2fs/file.o
+  CC      fs/fat/dir.o
+  CC      fs/ext4/inode.o
+  CC      block/compat_ioctl.o
+  CC      fs/fat/fatent.o
+  CC      block/blk-mq-pci.o
+  CC      fs/f2fs/inode.o
+  CC      block/anxiety-iosched.o
+  CC      fs/fat/file.o
+  CC      block/maple-iosched.o
+  CC      block/zen-iosched.o
+  CC      fs/fat/inode.o
+  CC      fs/f2fs/namei.o
+  CC      block/tripndroid-iosched.o
+  CC      block/fiops-iosched.o
+  CC      fs/ext4/page-io.o
+  CC      fs/fat/misc.o
+  CC      fs/f2fs/hash.o
+  CC      block/sio-iosched.o
+  CC      fs/ext4/ioctl.o
+  CC      fs/f2fs/super.o
+  CC      fs/fat/nfs.o
+  LD      block/built-in.o
+  CC      fs/fuse/dev.o
+  CC      fs/fat/namei_vfat.o
+In file included from ../include/linux/page_ref.h:6,
+                 from ../include/linux/mm.h:26,
+                 from ../fs/fuse/fuse_i.h:18,
+                 from ../fs/fuse/dev.c:9:
+../fs/fuse/dev.c: In function 'fuse_check_page':
+../include/linux/page-flags.h:747:48: warning: suggest parentheses around arithmetic in operand of '|' [-Wparentheses]
+  747 |  (((1UL << NR_PAGEFLAGS) - 1) & ~__PG_HWPOISON | LRU_GEN_MASK | LRU_REFS_MASK)
+      |                                                ^
+../fs/fuse/dev.c:838:21: note: in expansion of macro 'PAGE_FLAGS_CHECK_AT_PREP'
+  838 |      (page->flags & PAGE_FLAGS_CHECK_AT_PREP &
+      |                     ^~~~~~~~~~~~~~~~~~~~~~~~
+  CC      fs/ext4/namei.o
+  CC      fs/fat/namei_msdos.o
+  LD      fs/fat/fat.o
+  LD      fs/fat/vfat.o
+  LD      fs/fat/msdos.o
+  LD      fs/fat/built-in.o
+  CC      fs/f2fs/inline.o
+  CC      fs/fuse/dir.o
+  CC      fs/ext4/super.o
+  CC      fs/jbd2/transaction.o
+  CC      fs/fuse/file.o
+  CC      fs/f2fs/checkpoint.o
+  CC      fs/jbd2/commit.o
+  CC      fs/fuse/inode.o
+  CC      fs/f2fs/gc.o
+  CC      fs/jbd2/recovery.o
+  CC      fs/fuse/control.o
+  CC      fs/jbd2/checkpoint.o
+  CC      fs/fuse/xattr.o
+  CC      fs/jbd2/revoke.o
+  CC      fs/f2fs/data.o
+  CC      fs/fuse/acl.o
+  CC      fs/jbd2/journal.o
+  CC      fs/fuse/passthrough.o
+  LD      fs/fuse/fuse.o
+  LD      fs/fuse/built-in.o
+  CC      fs/ext4/symlink.o
+  CC      fs/f2fs/node.o
+  CC      fs/ext4/hash.o
+  CC      fs/ext4/resize.o
+  LD      fs/jbd2/jbd2.o
+  LD      fs/jbd2/built-in.o
+  CC      fs/f2fs/segment.o
+  CC      fs/ext4/extents.o
+  CC      fs/kernfs/mount.o
+  CC      fs/kernfs/inode.o
+  CC      fs/nls/nls_base.o
+  CC      fs/kernfs/dir.o
+  CC      fs/nls/nls_cp437.o
+  CC      fs/nls/nls_cp936.o
+  CC      fs/nls/nls_cp950.o
+  CC      fs/kernfs/file.o
+  CC      fs/nls/nls_iso8859-1.o
+  CC      fs/nls/nls_utf8.o
+  CC      fs/f2fs/recovery.o
+  LD      fs/nls/built-in.o
+  CC      fs/ext4/ext4_jbd2.o
+  CC      fs/kernfs/symlink.o
+  CC      fs/f2fs/shrinker.o
+  LD      fs/kernfs/built-in.o
+  CC      fs/ext4/migrate.o
+  CC      fs/f2fs/extent_cache.o
+  CC      fs/f2fs/sysfs.o
+  CC      fs/notify/fsnotify.o
+  CC      fs/ext4/mballoc.o
+  CC      fs/overlayfs/super.o
+  CC      fs/notify/notification.o
+  CC      fs/f2fs/debug.o
+  CC      fs/notify/group.o
+  CC      fs/overlayfs/inode.o
+  CC      fs/f2fs/xattr.o
+  CC      fs/notify/inode_mark.o
+  CC      fs/overlayfs/dir.o
+  CC      fs/notify/mark.o
+  CC      fs/f2fs/acl.o
+  CC      fs/overlayfs/readdir.o
+  CC      fs/notify/vfsmount_mark.o
+  CC      fs/notify/fdinfo.o
+  LD      fs/f2fs/f2fs.o
+  CC      fs/overlayfs/copy_up.o
+  LD      fs/f2fs/built-in.o
+  CC      fs/notify/dnotify/dnotify.o
+  CC      fs/ext4/block_validity.o
+  LD      fs/notify/dnotify/built-in.o
+  LD      fs/notify/fanotify/built-in.o
+  CC      fs/notify/inotify/inotify_fsnotify.o
+  LD      fs/overlayfs/overlay.o
+  LD      fs/overlayfs/built-in.o
+  CC      fs/proc/task_mmu.o
+  CC      fs/ext4/move_extent.o
+  CC      fs/proc/inode.o
+  CC      fs/notify/inotify/inotify_user.o
+  CC      fs/pstore/inode.o
+  CC      fs/ext4/mmp.o
+  CC      fs/proc/root.o
+  LD      fs/notify/inotify/built-in.o
+  LD      fs/notify/built-in.o
+  CC      fs/quota/dquot.o
+  CC      fs/pstore/platform.o
+  CC      fs/proc/base.o
+  CC      fs/ext4/indirect.o
+  CC      fs/pstore/pmsg.o
+  CC      fs/pstore/ram.o
+  CC      fs/ext4/extents_status.o
+  CC      fs/pstore/ram_core.o
+  CC      fs/quota/quota_v2.o
+  CC      fs/proc/generic.o
+  CC      fs/quota/quota_tree.o
+  LD      fs/pstore/pstore.o
+  LD      fs/pstore/ramoops.o
+  LD      fs/pstore/built-in.o
+  CC      fs/ramfs/inode.o
+  CC      fs/ext4/xattr.o
+  CC      fs/proc/array.o
+  CC      fs/ramfs/file-mmu.o
+  CC      fs/quota/quota.o
+  LD      fs/ramfs/ramfs.o
+  LD      fs/ramfs/built-in.o
+  CC      fs/sdcardfs/dentry.o
+  CC      fs/proc/fd.o
+  CC      fs/ext4/xattr_user.o
+  CC      fs/sdcardfs/file.o
+  CC      fs/quota/kqid.o
+  CC      fs/proc/proc_tty.o
+  CC      fs/ext4/xattr_trusted.o
+  CC      fs/sdcardfs/inode.o
+  CC      fs/quota/netlink.o
+  CC      fs/proc/cmdline.o
+  CC      fs/ext4/inline.o
+  CC      fs/proc/consoles.o
+  CC      fs/sdcardfs/main.o
+  CC      fs/proc/cpuinfo.o
+  LD      fs/quota/built-in.o
+  CC      fs/sdfat/sdfat.o
+  CC      fs/proc/devices.o
+  CC      fs/proc/interrupts.o
+  CC      fs/sdcardfs/super.o
+  CC      fs/proc/loadavg.o
+  CC      fs/ext4/readpage.o
+  CC      fs/sdcardfs/lookup.o
+  CC      fs/proc/meminfo.o
+  CC      fs/proc/stat.o
+  CC      fs/sdcardfs/mmap.o
+  CC      fs/sdfat/core.o
+  CC      fs/ext4/sysfs.o
+  CC      fs/proc/uptime.o
+  CC      fs/sdcardfs/packagelist.o
+  CC      fs/proc/version.o
+  CC      fs/ext4/xattr_security.o
+  CC      fs/proc/softirqs.o
+  LD      fs/ext4/ext4.o
+  CC      fs/proc/namespaces.o
+  LD      fs/ext4/built-in.o
+  CC      fs/sysfs/file.o
+  CC      fs/sdfat/core_fat.o
+  CC      fs/proc/self.o
+  CC      fs/sysfs/dir.o
+  CC      fs/proc/thread_self.o
+  CC      fs/sdcardfs/derived_perm.o
+  CC      fs/proc/hwinfo.o
+  CC      fs/sysfs/symlink.o
+  CC      fs/sdfat/core_exfat.o
+  LD      fs/sdcardfs/sdcardfs.o
+  LD      fs/sdcardfs/built-in.o
+  CC      fs/tracefs/inode.o
+  CC      fs/proc/uid.o
+  CC      fs/sysfs/mount.o
+  CC      fs/proc/proc_sysctl.o
+  CC      fs/sysfs/group.o
+  LD      fs/tracefs/tracefs.o
+  LD      fs/tracefs/built-in.o
+  CC      fs/sdfat/api.o
+  CC      fs/proc/proc_net.o
+  LD      fs/sysfs/built-in.o
+  CC      fs/sdfat/blkdev.o
+  CC      fs/proc/kmsg.o
+  CC      fs/eventpoll.o
+  CC      fs/sdfat/fatent.o
+  CC      fs/anon_inodes.o
+  CC      fs/proc/page.o
+  CC      fs/sdfat/amap_smart.o
+  CC      fs/sdfat/cache.o
+  LD      fs/proc/proc.o
+  LD      fs/proc/built-in.o
+  CC      fs/signalfd.o
+  CC      fs/sdfat/dfr.o
+  CC      fs/timerfd.o
+  CC      fs/sdfat/nls.o
+  CC      fs/eventfd.o
+  CC      fs/sdfat/misc.o
+  CC      fs/aio.o
+  CC      fs/sdfat/mpage.o
+  CC      fs/locks.o
+  CC      fs/sdfat/extent.o
+  CC      fs/compat.o
+  CC      fs/sdfat/statistics.o
+  LD      fs/sdfat/sdfat_fs.o
+  LD      fs/sdfat/built-in.o
+  CC      fs/compat_ioctl.o
+  CC      fs/binfmt_script.o
+  CC      fs/binfmt_elf.o
+  CC      fs/compat_binfmt_elf.o
+  CC      fs/mbcache.o
+  CC      fs/posix_acl.o
+  CC      fs/coredump.o
+  CC      fs/drop_caches.o
+  CC      fs/dcookies.o
+  LD      fs/built-in.o
+make[1]: Leaving directory '/__w/Elfa-Kernel/Elfa-Kernel/device_kernel/out'
+make: *** [Makefile:152: sub-make] Error 2
