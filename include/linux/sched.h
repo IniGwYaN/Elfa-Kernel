@@ -4,6 +4,7 @@
 #include <uapi/linux/sched.h>
 
 #include <linux/sched/prio.h>
+#include <linux/sched/bore.h>
 
 
 struct sched_param {
@@ -1710,6 +1711,9 @@ struct bore_ctx {
 #endif /* CONFIG_SCHED_BORE */
 
 struct task_struct {
+#ifdef CONFIG_SCHED_BORE
+	struct bore_ctx bore;
+#endif
 #ifdef CONFIG_THREAD_INFO_IN_TASK
 	/*
 	 * For reasons of header soup (see current_thread_info()), this

@@ -1,38 +1,30 @@
-#ifndef _KERNEL_SCHED_BORE_H
-#define _KERNEL_SCHED_BORE_H
+#ifndef _LINUX_SCHED_BORE_H
+#define _LINUX_SCHED_BORE_H
 
-#include <linux/sched.h>
-#include <linux/jump_label.h>
+#include <linux/types.h>
 
-#define SCHED_BORE_AUTHOR   "Masahito Suzuki"
-#define SCHED_BORE_PROGNAME "BORE CPU Scheduler modification"
-#define SCHED_BORE_VERSION  "6.6.3"
+struct task_struct;
 
-extern u8   __read_mostly sched_bore;
-DECLARE_STATIC_KEY_TRUE(sched_bore_key);
-extern u8   __read_mostly sched_burst_inherit_type;
-DECLARE_STATIC_KEY_TRUE(sched_burst_inherit_key);
-DECLARE_STATIC_KEY_TRUE(sched_burst_ancestor_key);
-extern u8   __read_mostly sched_burst_smoothness;
-extern u8   __read_mostly sched_burst_penalty_offset;
-extern uint __read_mostly sched_burst_penalty_scale;
-extern uint __read_mostly sched_burst_cache_lifetime;
+struct bore_ctx {
+	u64 burst_time;
+	u16 curr_penalty;
+	u16 prev_penalty;
+	u16 penalty;
+};
 
-extern u8   effective_prio_bore(struct task_struct *p);
-extern void update_curr_bore(struct task_struct *p, u64 delta_exec);
-extern void restart_burst_bore(struct task_struct *p);
-extern void task_fork_bore(struct task_struct *p, struct task_struct *parent,
-													u64 clone_flags, u64 now);
-extern void sched_init_bore(void);
-extern void reset_task_bore(struct task_struct *p);
+extern unsigned int sysctl_sched_bore;
+extern unsigned int sysctl_sched_burst_penalty_offset;
+extern unsigned int sysctl_sched_burst_penalty_scale;
+extern unsigned int sysctl_sched_burst_smoothness;
+extern unsigned int sysctl_sched_burst_inherit_type;
 
-struct ctl_table;
-extern int  sched_bore_update_handler(struct ctl_table *table,
-	int write, void __user *buffer, size_t *lenp, loff_t *ppos);
-extern int  sched_burst_inherit_type_update_handler(struct ctl_table *table,
-	int write, void __user *buffer, size_t *lenp, loff_t *ppos);
+void bore_fork(struct task_struct *p, struct task_struct *parent);
+void bore_sleep(struct task_struct *p);
+void bore_update(struct task_struct *p, u64 delta_exec);
 
-extern void reweight_entity(
-	struct cfs_rq *cfs_rq, struct sched_entity *se, unsigned long weight);
+static inline u16 bore_get_penalty(struct task_struct *p)
+{
+	return p->bore.penalty;
+}
 
-#endif /* _KERNEL_SCHED_BORE_H */
+#endif /* _LINUX_SCHED_BORE_H */
