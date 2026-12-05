@@ -9735,3 +9735,14 @@ find_first_cpu_bit(struct task_struct *p, const cpumask_t *search_cpus,
 	return i;
 }
 #endif
+
+/* Elfa Tunables Interface */
+static unsigned int elfa_cpu_boost_level = 0;
+static ssize_t elfa_boost_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf) {
+    return sprintf(buf, "%u\n", elfa_cpu_boost_level);
+}
+static ssize_t elfa_boost_store(struct kobject *kobj, struct kobj_attribute *attr, const char *buf, size_t count) {
+    sscanf(buf, "%u", &elfa_cpu_boost_level);
+    return count;
+}
+static struct kobj_attribute elfa_boost_attr = __ATTR(cpu_boost, 0644, elfa_boost_show, elfa_boost_store);
