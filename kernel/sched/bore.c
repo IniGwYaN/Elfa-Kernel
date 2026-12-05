@@ -157,18 +157,18 @@ static inline u32 count_children_upto2(struct task_struct *p) {
 	return (first != head) + (second != head);
 }
 
-static inline bool burst_cache_expired(struct bore_bc *bc, u64 now) {
-	struct bore_bc bc_val = { .value = READ_ONCE(bc->value) };
+static inline bool burst_cache_expired(union bore_bc *bc, u64 now) {
+	union bore_bc bc_val = { .value = READ_ONCE(bc->value) };
 	u64 timestamp = (u64)bc_val.timestamp << BORE_BC_TIMESTAMP_SHIFT;
 	return now - timestamp > (u64)sched_burst_cache_lifetime;
 }
 
-static void update_burst_cache(struct bore_bc *bc,
+static void update_burst_cache(union bore_bc *bc,
 		struct task_struct *p, u32 count, u32 total, u64 now) {
 	u32 average = (count == 1) ? total :
 		(u32)(((u64)total * bore_reciprocal_lut[count]) >> 32);
 
-	struct bore_bc new_bc = {
+	union bore_bc new_bc = {
 		.penalty = max(average, (u32)p->bore.penalty),
 		.timestamp = now >> BORE_BC_TIMESTAMP_SHIFT
 	};
@@ -177,8 +177,8 @@ static void update_burst_cache(struct bore_bc *bc,
 
 static u32 inherit_from_parent(struct task_struct *parent,
 									u64 clone_flags, u64 now) {
-	struct bore_bc bc_val;
-	struct bore_bc *bc;
+	union bore_bc bc_val;
+	union bore_bc *bc;
 
 	if (clone_flags & CLONE_PARENT)
 		parent = rcu_dereference(parent->real_parent);
@@ -206,9 +206,9 @@ static u32 inherit_from_parent(struct task_struct *parent,
 
 static u32 inherit_from_ancestor_hub(struct task_struct *parent,
 										u64 clone_flags, u64 now) {
-	struct bore_bc bc_val;
+	union bore_bc bc_val;
 	struct task_struct *ancestor = parent;
-	struct bore_bc *bc;
+	union bore_bc *bc;
 	u32 sole_child_count = 0;
 	struct task_struct *next;
 
@@ -254,9 +254,9 @@ static u32 inherit_from_ancestor_hub(struct task_struct *parent,
 }
 
 static u32 inherit_from_thread_group(struct task_struct *p, u64 now) {
-	struct bore_bc bc_val;
+	union bore_bc bc_val;
 	struct task_struct *leader = p->group_leader;
-	struct bore_bc *bc = &leader->bore.group;
+	union bore_bc *bc = &leader->bore.group;
 
 	if (burst_cache_expired(bc, now)) {
 		struct task_struct *sibling;
@@ -325,6 +325,9 @@ static void update_inherit_type(void) {
 	}
 }
 
+#define SCHED_BORE_PROGNAME "BORE"
+#define SCHED_BORE_VERSION "7.0.0"
+#define SCHED_BORE_AUTHOR "Masahito Suzuki"
 void __init sched_init_bore(void) {
 	int i;
 	printk(KERN_INFO "%s %s by %s\n",
