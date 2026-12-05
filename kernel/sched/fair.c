@@ -890,7 +890,7 @@ static void update_curr(struct cfs_rq *cfs_rq)
 	u64 now = rq_clock_task(rq_of(cfs_rq));
 	u64 delta_exec;
 #ifdef CONFIG_SCHED_BORE
-	bore_update(task_of(curr), delta_exec);
+	update_curr_bore(task_of(curr), delta_exec);
 #endif
 
 
