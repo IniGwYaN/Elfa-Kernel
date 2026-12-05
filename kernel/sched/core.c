@@ -2505,6 +2505,10 @@ static inline void init_schedstats(void) {}
  */
 int sched_fork(unsigned long clone_flags, struct task_struct *p)
 {
+#ifdef CONFIG_SCHED_BORE
+	bore_fork(p, current);
+#endif
+
 	unsigned long flags;
 	int cpu;
 
