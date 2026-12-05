@@ -32,5 +32,6 @@ extern void task_fork_bore(struct task_struct *p, struct task_struct *parent, u6
 extern void restart_burst_bore(struct task_struct *p);
 extern void reset_task_bore(struct task_struct *p);
 extern u8 effective_prio_bore(struct task_struct *p);
+extern void sched_init_bore(void);
 
 #endif /* _LINUX_SCHED_BORE_H */
