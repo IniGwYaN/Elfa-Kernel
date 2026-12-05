@@ -889,9 +889,6 @@ static void update_curr(struct cfs_rq *cfs_rq)
 	struct sched_entity *curr = cfs_rq->curr;
 	u64 now = rq_clock_task(rq_of(cfs_rq));
 	u64 delta_exec;
-#ifdef CONFIG_SCHED_BORE
-	update_curr_bore(task_of(curr), delta_exec);
-#endif
 
 
 	if (unlikely(!curr))
