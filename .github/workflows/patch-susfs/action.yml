@@ -145,6 +145,21 @@ runs:
 
           fi
 
+      - name: Force SUSFS SELinux hide variant
+        if: env.SUSFS_ENABLE == 'true' && env.SUSFS_SKIP != 'true'
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel/
+
+          # Gunakan selinux_hide_susfs.c (SUSFS-aware) bukan selinux_hide_auto.c.
+          # Auto-hide generik (selinux_hide_auto.c) kurang proper & mudah terdeteksi.
+          if [ -f drivers/kernelsu/feature/selinux_hide/selinux_hide.c ]; then
+            sed -i 's/#ifdef KSU_COMPAT_HAS_SUSFS_FEATURE_SELINUX_HIDE/#if 1/' drivers/kernelsu/feature/selinux_hide/selinux_hide.c
+            echo "[+] Forced selinux_hide_susfs variant"
+          else
+            echo "[-] selinux_hide.c not found, skip"
+          fi
+
       - name: Upload Build Patch Rejected Files
         if: env.BUILD_DEBUGGER == 'true'
         uses: actions/upload-artifact@v4
