@@ -44,7 +44,7 @@ env:
   DEFCONFIG_FROM_BOOT: false
 
   KERNELSU_SOURCE : "https://github.com/Baka-SU/BakaSU.git"
-  KERNELSU_BRANCH : "v4.2.0-rc3"
+  KERNELSU_BRANCH : "main"
 
   KERNELSU_AUTO_GET : "false"
   KERNELSU_AUTO_FORK : "bakasu"
@@ -125,6 +125,17 @@ jobs:
             apt-get update -o Acquire::Retries=5 && break || { echo retry $i; sleep 8; }
           done
           apt-get install -y sudo -o Acquire::Retries=5 || (sleep 8; apt-get install -y sudo)
+
+      - name: Load version pins (VERSIONS.env)
+        shell: bash
+        run: |
+          set -a
+          . $GITHUB_WORKSPACE/VERSIONS.env
+          set +a
+          echo "KERNELSU_SOURCE=$KERNELSU_SOURCE" >> $GITHUB_ENV
+          echo "KERNELSU_BRANCH=$KERNELSU_BRANCH" >> $GITHUB_ENV
+          echo "SUSFS_ENABLE=$SUSFS_ENABLE" >> $GITHUB_ENV
+          echo "SUSFS_VERSION=$SUSFS_VERSION" >> $GITHUB_ENV
 
       - name: Compilation environment preparation
         uses: ./.github/workflows/build-env
