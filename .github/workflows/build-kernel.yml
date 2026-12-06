@@ -183,8 +183,6 @@ jobs:
       - name: Built-in perf defaults
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
-          sed -i 's/#define DEFAULT_GO_HISPEED_LOAD 99/#define DEFAULT_GO_HISPEED_LOAD 85/' drivers/cpufreq/cpufreq_interactive.c
-          sed -i 's/(80 \* USEC_PER_MSEC)/(40 * USEC_PER_MSEC)/' drivers/cpufreq/cpufreq_interactive.c
           sed -i 's/int vm_swappiness = 60;/int vm_swappiness = 120;/' mm/vmscan.c
 
       - name: GPU LMH unlock (fix GPU stuck at 257MHz)
