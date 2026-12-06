@@ -692,8 +692,8 @@ CONFIG_SMB5_CHARGER=y
 CONFIG_THERMAL_GOV_STEP_WISE=y
 
 # LTO Optimization
-CONFIG_LTO=y
-CONFIG_LTO_CLANG=y
+# CONFIG_LTO is not set
+# CONFIG_LTO_CLANG is not set
 
 # Additional Features
 CONFIG_NTSYNC=y
