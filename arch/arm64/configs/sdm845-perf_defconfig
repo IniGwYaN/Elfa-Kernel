@@ -697,7 +697,3 @@ CONFIG_LTO_CLANG=y
 
 # Additional Features
 CONFIG_NTSYNC=y
-
-# LTO Optimization (Re-enabled)
-CONFIG_LTO=y
-CONFIG_LTO_CLANG=y
