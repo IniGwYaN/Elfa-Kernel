@@ -2617,7 +2617,7 @@ group_will_fit(struct sched_cluster *cluster, struct related_thread_group *grp,
 
 unsigned long __weak arch_get_cpu_efficiency(int cpu)
 {
-	return SCHED_CAPACITY_SCALE;
+	return thermal_cap_cpu[cpu] ?: SCHED_CAPACITY_SCALE;
 }
 
 /* Return cluster which can offer required capacity for group */
@@ -3005,7 +3005,7 @@ static unsigned long thermal_cap_cpu[NR_CPUS];
 
 unsigned long thermal_cap(int cpu)
 {
-	return SCHED_CAPACITY_SCALE;
+	return thermal_cap_cpu[cpu] ?: SCHED_CAPACITY_SCALE;
 }
 
 unsigned long do_thermal_cap(int cpu, unsigned long thermal_max_freq)
