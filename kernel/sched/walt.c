@@ -47,7 +47,6 @@ static bool sched_ktime_suspended;
 static struct cpu_cycle_counter_cb cpu_cycle_counter_cb;
 static bool use_cycle_counter;
 DEFINE_MUTEX(cluster_lock);
-static unsigned long thermal_cap_cpu[NR_CPUS];
 static atomic64_t walt_irq_work_lastq_ws;
 u64 walt_load_reported_window;
 
@@ -3002,6 +3001,7 @@ void update_cpu_cluster_capacity(const cpumask_t *cpus)
 }
 
 static unsigned long max_cap[NR_CPUS];
+static unsigned long thermal_cap_cpu[NR_CPUS];
 
 unsigned long thermal_cap(int cpu)
 {
