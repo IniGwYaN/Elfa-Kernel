@@ -70,7 +70,7 @@ targets += preinit/runner.elf
 $(obj)/preinit/blob.o: $(KSU_SRC)/preinit/blob.S $(KSU_RUNNER_TARGET) FORCE
 	$(call if_changed,ksu_blob)
 quiet_cmd_ksu_blob = AS      $@
-      cmd_ksu_blob = $(CC) $(a_flags) -c -o $@ $<
+      cmd_ksu_blob = $(CC) $(a_flags) -DKSU_PREINIT_RUNNER_BIN="$(KSU_RUNNER_BIN)" -c -o $@ $<
 asflags-y += -DKSU_PREINIT_RUNNER_BIN="$(KSU_RUNNER_BIN)"
 else
 $(warning -- $(REPO_NAME): $(KSU_UAPI_INC) not found, preinit disabled)
