@@ -67,8 +67,20 @@ $(KSU_RUNNER_TARGET): $(KSU_RUNNER_SRC)/runner.c \
 	$(call if_changed,ksu_runner)
 
 targets += preinit/runner.elf
+
 $(obj)/preinit/blob.o: $(KSU_RUNNER_TARGET)
-asflags-y += -DKSU_PREINIT_RUNNER_BIN=\"$(KSU_RUNNER_BIN)"\"
+	$(call if_changed,ksu_blob)
+
+quiet_cmd_ksu_blob = AS      $@
+      cmd_ksu_blob = \
+	echo '.section .init.rodata,"a"' > $@.S; \
+	echo '    .balign 16' >> $@.S; \
+	echo '    .global ksu_preinit_runner_start' >> $@.S; \
+	echo 'ksu_preinit_runner_start:' >> $@.S; \
+	echo '    .incbin "$(KSU_RUNNER_BIN)"' >> $@.S; \
+	echo '    .global ksu_preinit_runner_end' >> $@.S; \
+	echo 'ksu_preinit_runner_end:' >> $@.S; \
+	$(CC) $(a_flags) -c -o $@ $@.S
 else
 $(warning -- $(REPO_NAME): $(KSU_UAPI_INC) not found, preinit disabled)
 ccflags-y += -DKSU_NO_PREINIT
