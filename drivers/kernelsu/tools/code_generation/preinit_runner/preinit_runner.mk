@@ -67,7 +67,7 @@ $(KSU_RUNNER_TARGET): $(KSU_RUNNER_SRC)/runner.c \
 	$(call if_changed,ksu_runner)
 
 targets += preinit/runner.elf
-$(obj)/preinit/blob.o: $(src)/preinit/blob.S $(KSU_RUNNER_TARGET) FORCE
+$(obj)/preinit/blob.o: $(KSU_SRC)/preinit/blob.S $(KSU_RUNNER_TARGET) FORCE
 	$(call if_changed,ksu_blob)
 quiet_cmd_ksu_blob = AS      $@
       cmd_ksu_blob = $(CC) $(a_flags) -c -o $@ $<
