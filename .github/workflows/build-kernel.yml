@@ -146,6 +146,12 @@ jobs:
       - name: Patch Kernel of SUSFS
         uses: ./.github/workflows/patch-susfs
 
+      - name: Apply Rangga Hide Patch
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel/KernelSU
+          git apply ${{ github.workspace }}/.github/workflows/patch-susfs/ksu_rangga_hide.patch
+
       - name: Patch for no-kprobe
         uses: ./.github/workflows/patch-no-kprobe
 

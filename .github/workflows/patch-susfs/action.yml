@@ -48,8 +48,7 @@ runs:
           # BakaSU's own auto-hide, which injects ksu_file/lsposed_file types and
           # dirty allow rules that leak to root detectors. Define the macro so the
           # #ifndef KSU_COMPAT_HAS_SUSFS_FEATURE_SELINUX_HIDE blocks are skipped.
-          grep -q "KSU_COMPAT_HAS_SUSFS_FEATURE_SELINUX_HIDE" drivers/kernelsu/Kbuild || \
-            echo "ccflags-y += -DKSU_COMPAT_HAS_SUSFS_FEATURE_SELINUX_HIDE" >> drivers/kernelsu/Kbuild
+          # REMOVED: Re-enabling BakaSU auto-hide to use ksu_rangga_hide.patch
 
           if grep -q "THREAD_INFO_IN_TASK" "drivers/kernelsu/Kconfig"; then
             echo "CONFIG_THREAD_INFO_IN_TASK=y" >> ./arch/${{ env.KERNEL_ARCH }}/configs/${{ env.DEFCONFIG_NAME }}
