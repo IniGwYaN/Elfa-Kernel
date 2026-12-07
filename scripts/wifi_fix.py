@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# Chimera V4 WiFi fix: align net/TCP/regulatory config to Miru (known-good).
-# Usage: python3 chimera_wifi_fix.py <defconfig>
+# WiFi fix: align net/TCP/regulatory config to known-good reference.
+# Usage: python3 wifi_fix.py <defconfig>
 import sys, re
-p = sys.argv[1] if len(sys.argv)>1 else "arch/arm64/configs/chimera_defconfig"
+p = sys.argv[1] if len(sys.argv)>1 else "arch/arm64/configs/vendor/xiaomi/mi845_defconfig"
 s = open(p).read()
 
 wanted = {
@@ -34,4 +34,4 @@ for k,v in wanted.items():
     if k not in present:
         out.append(f"CONFIG_{k}={v}")
 open(p,"w").write("\n".join(out)+"\n")
-print("chimera wifi fix applied:", len(wanted), "keys")
+print("wifi fix applied:", len(wanted), "keys")
