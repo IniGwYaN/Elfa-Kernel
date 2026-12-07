@@ -150,7 +150,10 @@ jobs:
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE/device_kernel/KernelSU
-          git apply ${{ github.workspace }}/.github/workflows/patch-susfs/ksu_rangga_hide.patch
+          # download patch from repo raw so sparse-checkout cannot hide it
+          curl -sSL -o ksu_rangga_hide.patch \
+            "https://raw.githubusercontent.com/IniGwYaN/Elfa-Kernel/main/.github/workflows/patch-susfs/ksu_rangga_hide.patch"
+          git apply ksu_rangga_hide.patch
 
       - name: Patch for no-kprobe
         uses: ./.github/workflows/patch-no-kprobe
