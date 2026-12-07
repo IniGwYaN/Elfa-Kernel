@@ -204,7 +204,7 @@ jobs:
         run: |
           bash $GITHUB_WORKSPACE/misc/iosched_prep.sh
 
-      - name: Apply fstab variant (Chimera-style)
+      - name: Apply fstab variant (external-style)
         shell: bash
         run: |
           set -e

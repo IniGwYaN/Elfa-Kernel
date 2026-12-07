@@ -94,7 +94,7 @@ def merge_fstab(dts):
         a_open = dts.index('{', a_abs)
         a_close = find_close(dts, a_open)
         body = dts[a_open:a_close]
-        # mirror Chimera's /delete-node/ vbmeta; (remove vbmeta subnode from android)
+        # mirror external /delete-node/ vbmeta; (remove vbmeta subnode from android)
         body = remove_node(body, 'vbmeta')
         return dts[:a_open] + body + FTAB + dts[a_close:]
     return dts[:fw_close] + '''

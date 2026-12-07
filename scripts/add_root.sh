@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Chimera V4 (4.9 Non-GKI) + KernelSU @43d8ce60 (shoey63, susfs v2.2.0 ABI-matching)
+# Legacy 4.9 Non-GKI + KernelSU @43d8ce60 (shoey63, susfs v2.2.0 ABI-matching)
 # Source ALREADY ships full SUSFS v2.2 + hooks matching this exact driver ABI.
 # NO susfs patch applied (source has it), NO extra hook rewrite beyond selinux transition.
 set -e
@@ -2581,8 +2581,8 @@ else:
 PY
 
 # ---------- 3. Wifi fix + defconfig tweaks ----------
-CFG=arch/arm64/configs/chimera_defconfig
-curl -sL -o /tmp/wifi_fix.py https://raw.githubusercontent.com/IniGwYaN/Elfa-Kernel/main/scripts/chimera_wifi_fix.py
+CFG=arch/arm64/configs/vendor/xiaomi/mi845_defconfig
+curl -sL -o /tmp/wifi_fix.py https://raw.githubusercontent.com/IniGwYaN/Elfa-Kernel/main/scripts/wifi_fix.py
 python3 /tmp/wifi_fix.py "$CFG"
 
 # KernelSU Kconfig: KSU depends on KPROBES || SUSFS. SUSFS is not a real symbol,
