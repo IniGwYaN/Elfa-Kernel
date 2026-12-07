@@ -43,6 +43,8 @@ runs:
           echo "CONFIG_KSU_SUSFS_SUS_MAP=y" >> ./arch/${{ env.KERNEL_ARCH }}/configs/${{ env.DEFCONFIG_NAME }}
           echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> ./arch/${{ env.KERNEL_ARCH }}/configs/${{ env.DEFCONFIG_NAME }}
           echo "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y" >> ./arch/${{ env.KERNEL_ARCH }}/configs/${{ env.DEFCONFIG_NAME }}
+          # Elfa pakai syscall/no-kprobe hook → disable SUS_SU (tata cara repo susfs_4.9)
+          echo "CONFIG_KSU_SUSFS_SUS_SU=n" >> ./arch/${{ env.KERNEL_ARCH }}/configs/${{ env.DEFCONFIG_NAME }}
 
           # Force SUSFS-integrated SELinux hide (matches NoGravity): compile out
           # BakaSU's own auto-hide, which injects ksu_file/lsposed_file types and
@@ -85,8 +87,12 @@ runs:
             cp /tmp/Patches/Patch/susfs_patch_to_${{ env.KERNEL_VERSION }}.patch ./
 
             patch -p1 < susfs_patch_to_${{ env.KERNEL_VERSION }}.patch || true
-            echo "[+] SUSFS Patch completed."
 
+            # Full SUSFS source files (tata cara resmi: patch kernel + salin fs/include)
+            cp /tmp/Patches/Patch/susfs.c fs/
+            cp /tmp/Patches/Patch/susfs.h /tmp/Patches/Patch/susfs_def.h include/linux/
+
+            echo "[+] SUSFS Patch completed."
           fi
 
           # Patch .rej find
