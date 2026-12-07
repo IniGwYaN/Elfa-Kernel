@@ -95,11 +95,15 @@ runs:
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
 
-          echo "::group::[+] Starting clean hook..."
-          cp /tmp/Bin/clean_hook.sh ./
-          bash clean_hook.sh
-          echo "::endgroup::"
-          echo "[+] Cleaned hook."
+          if [ -d drivers/kernelsu ]; then
+            echo "[+] KernelSU in-tree (self-contained); skipping hook cleanup."
+          else
+            echo "::group::[+] Starting clean hook..."
+            cp /tmp/Bin/clean_hook.sh ./
+            bash clean_hook.sh
+            echo "::endgroup::"
+            echo "[+] Cleaned hook."
+          fi
 
       - name: Set KernelSU
         shell: bash
@@ -224,7 +228,10 @@ runs:
 
 
           # Core
-          if [[ ${{ env.KERNELSU_AUTO_GET }} == "true" ]]; then
+          if [ -d drivers/kernelsu ]; then
+            echo "[+] KernelSU found in-tree (self-contained); skipping clone."
+            echo "KERNELSU_NAME=kernelsu" >> $GITHUB_ENV
+          elif [[ ${{ env.KERNELSU_AUTO_GET }} == "true" ]]; then
             KERNELSU_AUTO
 
           else
