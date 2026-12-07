@@ -44,6 +44,13 @@ runs:
           echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> ./arch/${{ env.KERNEL_ARCH }}/configs/${{ env.DEFCONFIG_NAME }}
           echo "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y" >> ./arch/${{ env.KERNEL_ARCH }}/configs/${{ env.DEFCONFIG_NAME }}
 
+          # Force SUSFS-integrated SELinux hide (matches NoGravity): compile out
+          # BakaSU's own auto-hide, which injects ksu_file/lsposed_file types and
+          # dirty allow rules that leak to root detectors. Define the macro so the
+          # #ifndef KSU_COMPAT_HAS_SUSFS_FEATURE_SELINUX_HIDE blocks are skipped.
+          grep -q "KSU_COMPAT_HAS_SUSFS_FEATURE_SELINUX_HIDE" drivers/kernelsu/kernel/Kbuild || \
+            echo "ccflags-y += -DKSU_COMPAT_HAS_SUSFS_FEATURE_SELINUX_HIDE" >> drivers/kernelsu/kernel/Kbuild
+
           if grep -q "THREAD_INFO_IN_TASK" "drivers/kernelsu/Kconfig"; then
             echo "CONFIG_THREAD_INFO_IN_TASK=y" >> ./arch/${{ env.KERNEL_ARCH }}/configs/${{ env.DEFCONFIG_NAME }}
 
