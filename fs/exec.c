@@ -58,6 +58,7 @@
 #include <linux/compat.h>
 #include <linux/vmalloc.h>
 #ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs.h>
 extern struct static_key_true ksu_su_compat_enabled;
 extern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;
 extern bool __ksu_is_allow_uid_for_current(uid_t uid);
