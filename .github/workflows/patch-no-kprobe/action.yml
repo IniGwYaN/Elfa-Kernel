@@ -9,12 +9,15 @@ runs:
           cd $GITHUB_WORKSPACE/device_kernel
 
           # Detect SUSFS is used to enable the SUSFS inline hook
-          if [[ ${{ env.SUSFS_ENABLE }} == "true" ]]; then
+          if [[ ${{ env.SUSFS_ENABLE }} == "true" ]] && ! grep -q "ksu_handle_execveat" fs/exec.c; then
             # Core
             cp /tmp/Patches/susfs_inline_hook_patches.sh ./
             bash susfs_inline_hook_patches.sh ./
 
             echo "[+] executed SUSFS inline hook successfully."
+
+          elif [[ ${{ env.SUSFS_ENABLE }} == "true" ]]; then
+            echo "[+] Hooks already present in-tree; skipping inline hook injection."
 
           # Check syscall hook
           elif [[ ${{ env.HOOK_METHOD }} == "syscall" ]]; then
