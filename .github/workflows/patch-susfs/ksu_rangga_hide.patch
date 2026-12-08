@@ -121,3 +121,19 @@ index a37b1d0..a91f220 100644
      length = scnprintf(buf, SIMPLE_TRANSACTION_LIMIT, "%x %x %x %x %u %x", avd.allowed, 0xffffffff, avd.auditallow,
                         avd.auditdeny, avd.seqno, avd.flags);
  out:
+--- a/kernel/feature/selinux_hide/selinux_hide_auto.c
++++ b/kernel/feature/selinux_hide/selinux_hide_auto.c
+@@ -360,6 +360,12 @@
+     if (strcmp(name, "current")) {
+         goto call_orig;
+     }
++
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 0)
++    if (ksu_adb_root_should_hide_context(value)) {
++        return -EINVAL;
++    }
++#endif
+ 
+     struct ksu_task_security_struct *tsec;
+     struct cred *new;
+
