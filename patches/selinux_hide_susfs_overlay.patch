@@ -41,14 +41,14 @@
 
 --- a/security/selinux/hooks.c
 +++ b/security/selinux/hooks.c
-@@ -5943,6 +5943,10 @@
- 	}
- 
- 	/*
+@@ -5947,6 +5947,10 @@
+ 	 * current == p, but we'll pass them separately in case the
+ 	 * above restriction is ever removed.
+ 	 */
 +	/* hide adbroot/adbd setprocattr probes (DirtySepolicy / AOSP-su) */
 +	if ((str && strstr(str, "adbroot")) || (str && strstr(str, "adbd")))
 +		return -EINVAL;
 +
- 	 * Basic control over ability to set these attributes at all.
- 	 * current == p, but we'll pass them separately in case the
- 	 * above restriction is ever removed.
+ 	if (!strcmp(name, "exec"))
+ 		error = current_has_perm(p, PROCESS__SETEXEC);
+ 	else if (!strcmp(name, "fscreate"))
