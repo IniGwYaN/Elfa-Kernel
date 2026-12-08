@@ -47,8 +47,6 @@ env:
   CUSTOM_CMDS : ""
   EXTRA_CMDS : "KCFLAGS=-Wno-error"
 
-  KERNEL_SOURCE : "https://github.com/IniGwYaN/android_kernel_xiaomi_sdm845.git"
-  KERNEL_BRANCH : "v0.4.1-playtest"
 
   CLANG_SOURCE : ""
   CLANG_BRANCH : ""
