@@ -1,17 +1,24 @@
 --- a/security/selinux/selinuxfs.c
 +++ b/security/selinux/selinuxfs.c
-@@ -560,6 +560,10 @@
+@@ -560,6 +560,17 @@
  	ssize_t length;
  
  	length = task_has_security(current, SECURITY__CHECK_CONTEXT);
-+	/* hide adbroot/adbd context validation probes */
-+	if (strstr(buf, "adbroot") || strstr(buf, "adbd"))
-+		return -EINVAL;
++	/* hide adbroot/adbd context validation probes; bounded scan, no strlen */
++	if (size) {
++		size_t i;
++		for (i = 0; i < size; i++) {
++			if (i + 7 <= size && !memcmp(buf + i, "adbroot", 7))
++				return -EINVAL;
++			if (i + 5 <= size && !memcmp(buf + i, "adbd", 5))
++				return -EINVAL;
++		}
++	}
 +
  	if (length)
  		goto out;
  
-@@ -787,6 +791,11 @@
+@@ -787,6 +798,11 @@
  	length = -EINVAL;
  	if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
  		goto out;
@@ -23,7 +30,7 @@
  
  	length = security_context_str_to_sid(scon, &ssid, GFP_KERNEL);
  	if (length)
-@@ -797,6 +806,14 @@
+@@ -797,6 +813,14 @@
  		goto out;
  
  	security_compute_av_user(ssid, tsid, tclass, &avd);
