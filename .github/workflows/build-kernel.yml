@@ -187,20 +187,6 @@ jobs:
         uses: ./.github/workflows/patch-susfs
 
 
-      - name: Overlay SUSFS selinux_hide hardening (Chimera V5 port)
-        run: |
-          cd $GITHUB_WORKSPACE/device_kernel
-          TGT=BakaSU/kernel/feature/selinux_hide/selinux_hide_susfs.c
-          if [ ! -f "$TGT" ]; then
-            echo "::warning::BakaSU selinux_hide_susfs.c not found, skip overlay"
-            exit 0
-          fi
-          if grep -q "ksu_apply_spoof" "$TGT"; then
-            echo "selinux_hide overlay already applied, skip"
-            exit 0
-          fi
-          patch -p1 < $GITHUB_WORKSPACE/patches/selinux_hide_susfs_overlay.patch
-          grep -q "ksu_apply_spoof" "$TGT" && echo "overlay applied OK" || { echo "::error::overlay failed"; exit 1; }
       - name: Patch for no-kprobe
         uses: ./.github/workflows/patch-no-kprobe
 
