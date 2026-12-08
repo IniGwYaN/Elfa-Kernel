@@ -280,13 +280,13 @@ jobs:
               echo "[-] Unknown variant: $V"; exit 1
               ;;
           esac
-      - name: Apply SELinux core hide patch (adbroot/adbd deny + spoof)
+      - name: Apply BakaSU full SELinux hide patch (adbroot/adbd deny + spoof)
         shell: bash
         run: |
-          cd $GITHUB_WORKSPACE/device_kernel
-          echo '[+] Applying selinux_hide hardening overlay...'
-          patch -p1 < patches/selinux_hide_susfs_overlay.patch
-          echo '[+] Applied selinux_hide overlay'
+          cd $GITHUB_WORKSPACE/device_kernel/BakaSU
+          echo '[+] Applying full selinux_hide patch (adbroot/adbd deny + spoof)...'
+          patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-susfs/ksu_rangga_hide.patch
+          echo '[+] Applied full selinux_hide patch'
       - name: DEBUG disable printk ratelimit (capture suppressed init logs)
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
