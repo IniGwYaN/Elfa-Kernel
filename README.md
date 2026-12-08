@@ -15,7 +15,6 @@ Run the `build-kernel.yml` workflow (Actions → Run workflow). Variant: `dynami
 ## Compatibility
 
 - POCO F1 (beryllium)
-- LineageOS 20 / Android 13-based ROMs
 - Kernel 4.9.337
 
 ## Verify GPU
