@@ -56,7 +56,7 @@
      char *canon = NULL;
      u32 sid, len;
      ssize_t length;
-@@ -238,6 +245,33 @@
+@@ -238,6 +245,61 @@
      return length;
  }
  
@@ -85,12 +85,40 @@
 +    if (tclass == SECCLASS_PROCESS && strcmp(scon, "u:r:shell:s0") == 0 && strcmp(tcon, "u:r:su:s0") == 0) {
 +        avd->allowed = 0;
 +    }
++
++    /* Deny LSPosed file reads from untrusted_app (DirtySepolicy). */
++    if (tclass == SECCLASS_FILE &&
++        strstr(scon, "untrusted_app") &&
++        strstr(tcon, "lsposed_file")) {
++        avd->allowed = 0;
++    }
++
++    /* Deny KSU file reads from untrusted_app. */
++    if (tclass == SECCLASS_FILE &&
++        strstr(scon, "untrusted_app") &&
++        strstr(tcon, "ksu_file")) {
++        avd->allowed = 0;
++    }
++
++    /* Deny zygote traversal of adb data dir. */
++    if (tclass == SECCLASS_DIR &&
++        strstr(scon, "zygote") &&
++        strstr(tcon, "adb_data_file")) {
++        avd->allowed = 0;
++    }
++
++    /* Deny system_server execmem bit (dirty-policy marker), keep other perms. */
++    if (tclass == SECCLASS_PROCESS &&
++        strstr(scon, "system_server") &&
++        strstr(tcon, "system_server")) {
++        avd->allowed &= ~0x02000000U; /* PROCESS__EXECMEM (bit 25) */
++    }
 +}
 +
  static ssize_t my_write_access(struct file *file, char *buf, size_t size)
  {
      // apply to all app uids
-@@ -268,6 +302,13 @@
+@@ -268,6 +330,13 @@
      if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
          goto out;
  
@@ -104,7 +132,7 @@
      sconlen = strlen(scon);
      tconlen = strlen(tcon);
  
-@@ -301,6 +342,10 @@
+@@ -301,6 +370,10 @@
  
      // stock reads 1; a loader load_policy may have bumped the backup before we load
      avd.seqno = 1;
@@ -115,7 +143,7 @@
      length = scnprintf(buf, SIMPLE_TRANSACTION_LIMIT, "%x %x %x %x %u %x", avd.allowed, 0xffffffff, avd.auditallow,
                         avd.auditdeny, avd.seqno, avd.flags);
  out:
-@@ -360,6 +405,12 @@
+@@ -360,6 +433,12 @@
      if (strcmp(name, "current")) {
          goto call_orig;
      }
