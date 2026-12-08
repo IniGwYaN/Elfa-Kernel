@@ -1,0 +1,130 @@
+--- a/BakaSU/kernel/feature/selinux_hide/selinux_hide_susfs.c
++++ b/BakaSU/kernel/feature/selinux_hide/selinux_hide_susfs.c
+@@ -18,44 +18,96 @@
+ // This hook is susfs's avd_seqno return value fix
+ // Remove it when a day susfs picked upstream's latest_granting update commit
+ // WARN: hack return value
++
++/* ------------------------------------------------------------------ */
++/* Overlay: port Chimera V5 hardening (ksu_selinux_hide.patch) into   */
++/* BakaSU's SUSFS-mode selinux_hide_susfs.c.                          */
++/* - deny writes of adbroot/adbd contexts (block dirty-sepolicy leak)  */
++/* - deny shell->su process transition (block AOSP-su detection)       */
++/* - mask allowed bits for fsck_untrusted / adbd->adbroot              */
++/* ------------------------------------------------------------------ */
++
++static bool ksu_is_hidden_ctx(const char *ctx)
++{
++	return ctx && (strstr(ctx, "adbroot") != NULL || strstr(ctx, "adbd") != NULL);
++}
++
++static const struct {
++	const char *src_substr;
++	const char *dst_substr;
++	u32 mask;
++} ksu_spoof_rules[] = {
++	{ "fsck_untrusted", "fsck_untrusted", 0x00200000 },
++	{ "adbd", "adbroot", 0x00000002 },
++};
++
++static void ksu_apply_spoof(char *out, size_t outsz, const char *scon, const char *tcon, u16 tclass)
++{
++	unsigned int allowed = 0, denied = 0, auditallow = 0;
++	unsigned int auditdeny = 0, seqno = 0, flags = 0;
++	int n = sscanf(out, "%x %x %x %x %u %x", &allowed, &denied, &auditallow,
++		       &auditdeny, &seqno, &flags);
++	if (n < 6)
++		return;
++
++	if (tclass == SECCLASS_PROCESS && scon && tcon &&
++	    strcmp(scon, "u:r:shell:s0") == 0 && strcmp(tcon, "u:r:su:s0") == 0)
++		allowed = 0;
++
++	size_t i;
++	for (i = 0; i < sizeof(ksu_spoof_rules) / sizeof(ksu_spoof_rules[0]); i++) {
++		if (scon && tcon &&
++		    strstr(scon, ksu_spoof_rules[i].src_substr) &&
++		    strstr(tcon, ksu_spoof_rules[i].dst_substr))
++			allowed &= ~ksu_spoof_rules[i].mask;
++	}
++
++	snprintf(out, outsz, "%x %x %x %x %u %x", allowed, 0xffffffff, auditallow,
++		 auditdeny, seqno, flags);
++}
++
+ static ssize_t my_write_access(struct file *file, char *buf, size_t size)
+ {
+-    ssize_t len = orig_access_write(file, buf, size);
+-    char *seqno = buf;
+-    char *end, *seqno_end;
+-    int i;
++	char in_scon[256] = {0}, in_tcon[256] = {0};
++	u16 in_tclass = 0;
++	bool have_input = (sscanf(buf, "%255s %255s %hu", in_scon, in_tcon, &in_tclass) == 3);
+ 
+-    if (len <= 0 || len >= SIMPLE_TRANSACTION_LIMIT || current_uid().val < 10000 || !ksu_selinux_hide_running)
+-        return len;
++	if (have_input && (ksu_is_hidden_ctx(in_scon) || ksu_is_hidden_ctx(in_tcon)))
++		return -EINVAL;
+ 
+-    // length = scnprintf(buf, SIMPLE_TRANSACTION_LIMIT,
+-    //                    "%x %x %x %x %u %x",
+-    //                    avd.allowed, 0xffffffff,
+-    //                    avd.auditallow, avd.auditdeny,
+-    //                    avd.seqno, avd.flags);
+-    // avd.seqno is the 5th field, after 4 spaces
+-    // sscanf is too slow, let's make it speed up
+-    end = buf + len;
+-    for (i = 0; i < 4; i++) {
+-        seqno = memchr(seqno, ' ', end - seqno);
+-        if (!seqno)
+-            return len;
+-        seqno++;
+-    }
++	ssize_t len = orig_access_write(file, buf, size);
++	char *seqno = buf;
++	char *end, *seqno_end;
++	int i;
+ 
+-    seqno_end = seqno;
+-    while (seqno_end < end && *seqno_end >= '0' && *seqno_end <= '9')
+-        seqno_end++;
+-    if (seqno_end == seqno || seqno_end == end || *seqno_end != ' ')
+-        return len;
++	if (len <= 0 || len >= SIMPLE_TRANSACTION_LIMIT || current_uid().val < 10000 || !ksu_selinux_hide_running)
++		return len;
+ 
+-    // replace garbages to 1
+-    *seqno = '1';
+-    memmove(seqno + 1, seqno_end, end - seqno_end);
+-    len -= seqno_end - (seqno + 1);
+-    buf[len] = '\0';
+-    return len;
++	end = buf + len;
++	for (i = 0; i < 4; i++) {
++		seqno = memchr(seqno, ' ', end - seqno);
++		if (!seqno)
++			return len;
++		seqno++;
++	}
++
++	seqno_end = seqno;
++	while (seqno_end < end && *seqno_end >= '0' && *seqno_end <= '9')
++		seqno_end++;
++	if (seqno_end == seqno || seqno_end == end || *seqno_end != ' ')
++		return len;
++
++	*seqno = '1';
++	memmove(seqno + 1, seqno_end, end - seqno_end);
++	len -= seqno_end - (seqno + 1);
++	buf[len] = '\0';
++
++	if (have_input)
++		ksu_apply_spoof(buf, size, in_scon, in_tcon, in_tclass);
++
++	return len;
+ }
++
+ 
+ static void ksu_selinux_hide_prepare(void)
+ {
