@@ -62,13 +62,16 @@ env:
   DEFCONFIG_ORIGIN_IMAGE: ""
   DEFCONFIG_FROM_BOOT: false
 
+  # KERNELSU_* juga ditimpa oleh VERSIONS.env (default: Baka-SU/BakaSU @ main).
   KERNELSU_SOURCE : "https://github.com/Baka-SU/BakaSU.git"
   KERNELSU_BRANCH : "main"
 
   KERNELSU_AUTO_GET : "false"
   KERNELSU_AUTO_FORK : "bakasu"
 
-  SUSFS_ENABLE : false
+  # SUSFS + BakaSU pin diatur di VERSIONS.env (satu-satunya source of truth).
+  # Build selalu memuat VERSIONS.env pada step "Load version pins"; jadi JANGAN
+  # set SUSFS_ENABLE di sini — nilai di VERSIONS.env yang menang (default: true).
   SUSFS_FIXED : false
 
   AK3_SOURCE : "https://github.com/osm0sis/AnyKernel3.git"
@@ -172,6 +175,7 @@ jobs:
           echo "KERNELSU_BRANCH=$KERNELSU_BRANCH" >> $GITHUB_ENV
           echo "SUSFS_ENABLE=$SUSFS_ENABLE" >> $GITHUB_ENV
           echo "SUSFS_VERSION=$SUSFS_VERSION" >> $GITHUB_ENV
+          echo "[+] SUSFS_ENABLE=$SUSFS_ENABLE (from VERSIONS.env)"
 
       - name: Compilation environment preparation
         uses: ./.github/workflows/build-env
