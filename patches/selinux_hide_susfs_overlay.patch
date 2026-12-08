@@ -41,13 +41,20 @@
 
 --- a/security/selinux/hooks.c
 +++ b/security/selinux/hooks.c
-@@ -5947,6 +5947,10 @@
+@@ -5947,6 +5947,17 @@
  	 * current == p, but we'll pass them separately in case the
  	 * above restriction is ever removed.
  	 */
-+	/* hide adbroot/adbd setprocattr probes (DirtySepolicy / AOSP-su) */
-+	if ((str && strstr(str, "adbroot")) || (str && strstr(str, "adbd")))
-+		return -EINVAL;
++	/* hide adbroot/adbd setprocattr probes (DirtySepolicy / AOSP-su); bounded scan, no strlen */
++	if (str && size) {
++		size_t i;
++		for (i = 0; i < size; i++) {
++			if (i + 7 <= size && !memcmp(str + i, "adbroot", 7))
++				return -EINVAL;
++			if (i + 5 <= size && !memcmp(str + i, "adbd", 5))
++				return -EINVAL;
++		}
++	}
 +
  	if (!strcmp(name, "exec"))
  		error = current_has_perm(p, PROCESS__SETEXEC);
