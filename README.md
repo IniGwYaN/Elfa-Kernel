@@ -1,77 +1,45 @@
 # Elfa Kernel
 
-A custom kernel for the **POCO F1 (beryllium)**, based on **LineageOS 20 (Android 13)** with Linux **4.9.337**.
+Kernel kustom untuk **POCO F1 (beryllium)** berbasis **LineageOS 20 (Android 13)**, Linux **4.9.337**. Dikompilasi penuh lewat GitHub Actions; hasil flashable dirilis pada tab *Releases*.
 
-Built entirely with GitHub Actions and published here as flashable releases.
+## Fitur
 
----
+- **Root**: BakaSU (main terbaru) + SUSFS v2.4.0
+- **GPU**: cap termal LMH dihapus — GPU langsung naik ke 338/425/487/600 MHz saat beban, tidak tertahan di 257 MHz
+- **Performa**: I/O scheduler zen/maple/fiops/sio, tuning interactive cpufreq, zram+swap, westwood TCP
+- **Submodule terpantau**: `BakaSU` dan `Baseband-guard` (memudahkan pembaruan upstream)
 
-## Features
+## Membangun
 
-- **Clean, proven base** — line from the `lineage-20` fork @ `a7809bd68e`, the same source as the v0.5.5 build that boots reliably.
-- **BakaSU + SUSFS v2.4.0**
-- **GPU fix** — LMH thermal cap removed (`msm_lmh_dcvs.c` without the `CPUFREQ_ADJUST` clamp + `CONFIG_QTI_THERMAL_LIMITS_DCVS=n`). The GPU is no longer stuck at 257 MHz and ramps up immediately under load.
-- **Perf tuning** — extra I/O schedulers (zen / maple / fiops / sio / anxiety / tripndroid), tuned interactive cpufreq defaults, zram + swap, westwood TCP, and more.
+Jalankan workflow `build-kernel.yml` (Actions → Run workflow). Variasi `dynamic`, runner `ubuntu-24.04` + container `ubuntu:focal`.
 
----
+## Instalasi
 
-## Releases & Downloads
+1. Cadangkan partisi boot saat ini.
+2. Flash zip di TWRP/OrangeFox.
+3. Wipe cache/dalvik, lalu reboot.
 
-Latest flashable zips are attached to **GitHub Releases** on this repository.
+## Kompatibilitas
 
-1. Open the **Releases** tab.
-2. Download the latest `Elfa-<version>.zip`.
-3. Flash via recovery (see below).
+- POCO F1 (beryllium)
+- LineageOS 20 / ROM berbasis Android 13
+- Kernel 4.9.337
 
-All source and the build workflow live in this repo — the build output is published here too.
-
----
-
-## Building
-
-The build runs through the `build-kernel.yml` workflow. To trigger it:
-
-- Go to **Actions → build-kernel.yml → Run workflow**.
-
-Environment:
-
-- Runner: `ubuntu-24.04`, container `ubuntu:focal` (gcc 9.4.0)
-- Toolchain: Android GCC 4.9 prebuilt (AArch64 + ARM32)
-- Kernel source: `android_kernel_xiaomi_sdm845` @ `v0.5.5-playtest`
-- Composite actions are shared from `NonGKI_Kernel_Build_2nd@mainline`
-
----
-
-## Installation
-
-1. **Back up** your current boot partition.
-2. Boot into **TWRP** or **OrangeFox**.
-3. Flash `Elfa-<version>.zip`, wipe cache/dalvik.
-4. Reboot.
-
----
-
-## Verify GPU Fix
-
-After booting, check the GPU clock:
+## Verifikasi GPU
 
 ```sh
-cat /sys/class/kgsl/kgsl-3d0/max_gpuclk
 cat /sys/class/kgsl/kgsl-3d0/gpuclk
 ```
 
-Under load (e.g. a game) `gpuclk` should climb (338 / 425 / 487 / 600 MHz) instead of sitting at 257 MHz.
+Harus naik ke 338/425/487/600 MHz saat ada beban.
 
----
+## Proyek Terkait
 
-## Compatibility
+- [BakaSU](https://github.com/Baka-SU/BakaSU)
+- [SUSFS](https://gitlab.com/simonpunk/susfs4ksu)
+- [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard)
+- [LineageOS](https://lineageos.org)
 
-- Device: POCO F1 (beryllium)
-- ROM: LineageOS 20 / Android 13–based ROMs
-- Kernel: 4.9.337 (AArch64)
+## Lisensi
 
----
-
-## License
-
-GPLv2 — follows the upstream Linux kernel license. Kernel drivers retain their original licenses.
+GPLv2 mengikuti lisensi kernel Linux upstream; driver mempertahankan lisensinya masing-masing.
