@@ -114,6 +114,14 @@ jobs:
       CCACHE_HARDLINK: "true"
 
     steps:
+      - name: Install git (pre-checkout)
+        run: |
+          printf 'nameserver 8.8.8.8\nnameserver 8.8.4.4\n' > /etc/resolv.conf || true
+          for i in 1 2 3; do
+            apt-get update -o Acquire::Retries=5 && break || { echo retry $i; sleep 8; }
+          done
+          apt-get install -y git -o Acquire::Retries=5 || (sleep 8; apt-get install -y git)
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
