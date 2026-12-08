@@ -1,145 +1,29 @@
-diff --git a/BakaSU/kernel/feature/adb_root.c b/kernel/feature/adb_root.c
-index b5e8338..74c63a7 100644
---- a/BakaSU/kernel/feature/adb_root.c
-+++ b/BakaSU/kernel/feature/adb_root.c
-@@ -35,6 +35,16 @@ bool ksu_adb_root __read_mostly = false;
- static const char kAdbd[] = "/adbd";
- static const size_t kAdbdLen = sizeof(kAdbd) - 1;
- 
-+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 0)
-+bool ksu_adb_root_should_hide_context(const char *context)
-+{
-+    if (!context)
-+        return false;
-+    return strstr(context, "adbroot") != NULL || strstr(context, "adbd") != NULL;
-+}
-+#endif
+--- a/security/selinux/selinuxfs.c
++++ b/security/selinux/selinuxfs.c
+@@ -787,6 +787,11 @@
+ 	length = -EINVAL;
+ 	if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
+ 		goto out;
++	/* hide adbroot/adbd context probes (DirtySepolicy / AOSP-su detection) */
++	if (strstr(scon, "adbroot") || strstr(scon, "adbd") ||
++	    strstr(tcon, "adbroot") || strstr(tcon, "adbd"))
++		goto out;
 +
+ 
+ 	length = security_context_str_to_sid(scon, &ssid, GFP_KERNEL);
+ 	if (length)
+@@ -797,6 +802,14 @@
+ 		goto out;
+ 
+ 	security_compute_av_user(ssid, tsid, tclass, &avd);
++	/* mask fsck_untrusted / adbd->adbroot allowed bits, deny shell->su transition */
++	if (strstr(scon, "fsck_untrusted") && strstr(tcon, "fsck_untrusted"))
++		avd.allowed &= ~0x00200000UL;
++	if (strstr(scon, "adbd") && strstr(tcon, "adbroot"))
++		avd.allowed &= ~0x00000002UL;
++	if (!strcmp(scon, "u:r:shell:s0") && !strcmp(tcon, "u:r:su:s0"))
++		avd.allowed = 0;
 +
- static inline long is_exec_adbd(const char *filename)
- {
-     size_t len = strlen(filename);
-diff --git a/BakaSU/kernel/feature/adb_root.h b/kernel/feature/adb_root.h
-index 379189a..7a1d680 100644
---- a/BakaSU/kernel/feature/adb_root.h
-+++ b/BakaSU/kernel/feature/adb_root.h
-@@ -1,6 +1,7 @@
- #ifndef __KSU_H_ADB_ROOT
- #define __KSU_H_ADB_ROOT
- #include <asm/ptrace.h>
-+#include <linux/version.h>
- #include "runtime/ksud.h"
  
- #ifdef CONFIG_KSU_TRACEPOINT_HOOK
-@@ -10,6 +11,10 @@ long ksu_adb_root_handle_execveat_tracepoint(struct pt_regs *regs);
- long ksu_adb_root_handle_execve_manual(const char *filename, struct user_arg_ptr *envp_p);
- #endif
- 
-+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 0)
-+bool ksu_adb_root_should_hide_context(const char *context);
-+#endif
-+
- void ksu_adb_root_init(void);
- 
- void ksu_adb_root_exit(void);
-diff --git a/BakaSU/kernel/feature/selinux_hide/selinux_hide_susfs.c b/kernel/feature/selinux_hide/selinux_hide_susfs.c
-index 09a049d..e94abb3 100644
---- a/BakaSU/kernel/feature/selinux_hide/selinux_hide_susfs.c
-+++ b/BakaSU/kernel/feature/selinux_hide/selinux_hide_susfs.c
-@@ -3,6 +3,8 @@
- 
- #include <linux/cred.h>
- #include <linux/fs.h>
-+#include <linux/string.h>
-+#include "../adb_root.h"
- 
- #include "hook/patch_memory.h"
- 
-@@ -18,40 +20,59 @@ static write_op_fn orig_access_write;
- // WARN: hack return value
- static ssize_t my_write_access(struct file *file, char *buf, size_t size)
- {
--    ssize_t len = orig_access_write(file, buf, size);
--    char *seqno = buf;
--    char *end, *seqno_end;
--    int i;
-+    // apply to all app uids
-+    if (likely(ksu_get_uid_t(current_uid()) < 10000)) {
-+        return orig_access_write(file, buf, size);
-+    }
- 
--    if (len <= 0 || len >= SIMPLE_TRANSACTION_LIMIT || current_uid().val < 10000 || !ksu_selinux_hide_running)
--        return len;
-+    char *scon = NULL, *tcon = NULL;
-+    u16 tclass = 0;
-+    ssize_t len;
-+    unsigned int allowed, unk, aallow, adeny, seqno, flags;
-+
-+    scon = kzalloc(size + 1, GFP_KERNEL);
-+    tcon = kzalloc(size + 1, GFP_KERNEL);
-+    if (!scon || !tcon) {
-+        kfree(scon);
-+        kfree(tcon);
-+        return -ENOMEM;
-+    }
-+
-+    if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3) {
-+        kfree(scon);
-+        kfree(tcon);
-+        return orig_access_write(file, buf, size);
-+    }
- 
--    // length = scnprintf(buf, SIMPLE_TRANSACTION_LIMIT,
--    //                    "%x %x %x %x %u %x",
--    //                    avd.allowed, 0xffffffff,
--    //                    avd.auditallow, avd.auditdeny,
--    //                    avd.seqno, avd.flags);
--    // avd.seqno is the 5th field, after 4 spaces
--    // sscanf is too slow, let's make it speed up
--    end = buf + len;
--    for (i = 0; i < 4; i++) {
--        seqno = memchr(seqno, ' ', end - seqno);
--        if (!seqno)
--            return len;
--        seqno++;
-+    // deny probes that leak adbroot/adbd contexts (DirtySepolicy / AOSP-su)
-+    if (ksu_adb_root_should_hide_context(scon) || ksu_adb_root_should_hide_context(tcon)) {
-+        kfree(scon);
-+        kfree(tcon);
-+        return -EINVAL;
-     }
- 
--    seqno_end = seqno;
--    while (seqno_end < end && *seqno_end >= '0' && *seqno_end <= '9')
--        seqno_end++;
--    if (seqno_end == seqno || seqno_end == end || *seqno_end != ' ')
-+    len = orig_access_write(file, buf, size);
-+    if (len <= 0 || len >= SIMPLE_TRANSACTION_LIMIT) {
-+        kfree(scon);
-+        kfree(tcon);
-         return len;
-+    }
-+
-+    // apply spoof rules on the computed avd output
-+    if (sscanf(buf, "%x %x %x %x %u %x", &allowed, &unk, &aallow, &adeny, &seqno, &flags) == 6) {
-+        if (strstr(scon, "fsck_untrusted") && strstr(tcon, "fsck_untrusted"))
-+            allowed &= ~0x00200000u;
-+        if (strstr(scon, "adbd") && strstr(tcon, "adbroot"))
-+            allowed &= ~0x00000002u;
-+        // hide AOSP su detection: deny shell->su process transition
-+        if (strcmp(scon, "u:r:shell:s0") == 0 && strcmp(tcon, "u:r:su:s0") == 0)
-+            allowed = 0;
-+        len = scnprintf(buf, SIMPLE_TRANSACTION_LIMIT, "%x %x %x %x %u %x",
-+                        allowed, unk, aallow, adeny, seqno, flags);
-+    }
- 
--    // replace garbages to 1
--    *seqno = '1';
--    memmove(seqno + 1, seqno_end, end - seqno_end);
--    len -= seqno_end - (seqno + 1);
--    buf[len] = '\0';
-+    kfree(tcon);
-+    kfree(scon);
-     return len;
- }
- 
+ 	length = scnprintf(buf, SIMPLE_TRANSACTION_LIMIT,
+ 			  "%x %x %x %x %u %x",
