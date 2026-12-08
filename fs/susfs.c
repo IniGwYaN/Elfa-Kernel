@@ -26,13 +26,12 @@
 #include <linux/limits.h>
 #include <linux/rcupdate.h>
 #include <linux/string.h>
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0)
-#include <linux/vmalloc.h> // For compatibility with older kernels
-#endif
+#include <linux/vmalloc.h>
 #include <linux/hash.h>
 #include <linux/susfs.h>
 #include "fuse/fuse_i.h"
 #include "mount.h"
+
 #if IS_ENABLED(CONFIG_SDCARD_FS)
 #include "sdcardfs/sdcardfs.h"
 #endif
@@ -55,8 +54,20 @@ extern struct cred *ksu_cred;
 extern int susfs_get_non_sus_mnt_id_from_mnt(struct mount *orig_mnt);
 extern struct vfsmount *susfs_get_non_sus_vfsmnt_from_vfsmnt(struct vfsmount *vfsmnt);
 
-/*
- * kvmalloc() was introduced in v4.12. 4.4 / 4.9 do not have it, but they do
+#ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
+DEFINE_STATIC_KEY_TRUE(susfs_is_log_enabled);
+#define SUSFS_LOGI(fmt, ...) if (static_branch_likely(&susfs_is_log_enabled)) pr_info("susfs:[%u][%d][%s] " fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)
+#define SUSFS_LOGE(fmt, ...) if (static_branch_likely(&susfs_is_log_enabled)) pr_err("susfs:[%u][%d][%s]" fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)
+#define SUSFS_LOGI_RL(fmt, ...) if (static_branch_likely(&susfs_is_log_enabled)) pr_info_ratelimited("susfs:[%u][%d][%s] " fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)
+#define SUSFS_LOGE_RL(fmt, ...) if (static_branch_likely(&susfs_is_log_enabled)) pr_err_ratelimited("susfs:[%u][%d][%s]" fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)
+#else
+#define SUSFS_LOGI(fmt, ...) 
+#define SUSFS_LOGE(fmt, ...) 
+#define SUSFS_LOGI_RL(fmt, ...) 
+#define SUSFS_LOGE_RL(fmt, ...) 
+#endif
+
+/* kvmalloc() was introduced in v4.12. 4.4 / 4.9 do not have it, but they do
  * have kvfree(), so only kvmalloc() needs a fallback here.
  */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0)
@@ -74,20 +85,6 @@ static inline void *susfs_kvmalloc(size_t size, gfp_t flags)
 }
 #endif
 
-#ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
-DEFINE_STATIC_KEY_TRUE(susfs_is_log_enabled);
-#define SUSFS_LOGI(fmt, ...) if (static_branch_likely(&susfs_is_log_enabled)) pr_info("susfs:[%u][%d][%s] " fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)
-#define SUSFS_LOGE(fmt, ...) if (static_branch_likely(&susfs_is_log_enabled)) pr_err("susfs:[%u][%d][%s]" fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)
-#define SUSFS_LOGI_RL(fmt, ...) if (static_branch_likely(&susfs_is_log_enabled)) pr_info_ratelimited("susfs:[%u][%d][%s] " fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)
-#define SUSFS_LOGE_RL(fmt, ...) if (static_branch_likely(&susfs_is_log_enabled)) pr_err_ratelimited("susfs:[%u][%d][%s]" fmt, current_uid().val, current->pid, __func__, ##__VA_ARGS__)
-#else
-#define SUSFS_LOGI(fmt, ...) 
-#define SUSFS_LOGE(fmt, ...) 
-#define SUSFS_LOGI_RL(fmt, ...) 
-#define SUSFS_LOGE_RL(fmt, ...) 
-#endif
-
-/* selinux hide */
 static DEFINE_MUTEX(susfs_mutex_lock_sus_type);
 static DEFINE_HASHTABLE(SUS_TYPE_HLIST, 10);
 
@@ -189,6 +186,7 @@ int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u32 c_type, u32 or
 	entry->c_type = c_type;
 	entry->orig_avd_allowed = orig_avd_allowed;
 
+
 	hash_add_rcu(SUS_AVD_ALLOWED_HLIST, &entry->node, key);
 	SUSFS_LOGI_RL("av_rule '%u %u %u %u' has been added to SUS_AVD_ALLOWED_HLIST\n",
 				s_type, t_type, c_type, orig_avd_allowed);
@@ -197,7 +195,6 @@ unlock:
 	return err;
 }
 
-/* callers must be within RCU read-side critical section. */
 void susfs_spoof_avd_allowed_rcu(u32 s_type, u32 t_type, u32 c_type, u32 *avd_allowed)
 {
 	struct susfs_sus_av_rule *entry;
@@ -222,6 +219,7 @@ void susfs_spoof_avd_allowed_rcu(u32 s_type, u32 t_type, u32 c_type, u32 *avd_al
  * susfs_restore_creds() afterwards.
  * Returns the original credentials on success, NULL on failure.
  */
+#ifdef CONFIG_KSU_SUSFS
 static struct cred *susfs_switch_to_ksu_domain(void) {
 	struct cred *orig_cred = NULL;
 	struct cred *cred = NULL;
@@ -262,18 +260,11 @@ static void susfs_restore_creds(struct cred *orig_cred) {
 
 	commit_creds(orig_cred);
 }
-
-/* sus_path */
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-DEFINE_STATIC_SRCU(susfs_srcu_sus_path_loop);
-static DEFINE_MUTEX(susfs_mutex_lock_sus_path);
-static LIST_HEAD(LH_SUS_PATH_LOOP);
-const struct qstr susfs_fake_qstr_name = QSTR_INIT("..5.u.S", 7); // used to re-test the dcache lookup, make sure you don't have file named like this!!
+#endif // #ifdef CONFIG_KSU_SUSFS
 
 bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
 
-/*
- * sdcardfs: on devices that still use it (old android, or Android/data and obb
+/* sdcardfs: on devices that still use it (old android, or Android/data and obb
  * on some newer roms) every storage view (default/read/write/per app) has its
  * own sdcardfs inode for the same folder, so the flag set on the inode root
  * sees is never seen by apps. Put a separate flag on the lower (real) inode and
@@ -290,7 +281,7 @@ static void susfs_flag_sdcardfs_lower_inode(struct inode *inode, const char *pat
 	lower = sdcardfs_lower_inode(inode);
 	if (!lower || !lower->i_mapping)
 		return;
-	set_bit(AS_FLAGS_SUS_PATH_SDCARDFS, &lower->i_mapping->flags);
+	set_bit(AS_FLAGS_SUS_PATH_SDCARDFS, &lower->i_state);
 	SUSFS_LOGI("flagged AS_FLAGS_SUS_PATH_SDCARDFS on the lower inode of '%s', lower ino: '%lu'\n",
 			pathname, lower->i_ino);
 }
@@ -303,9 +294,8 @@ static bool susfs_is_sdcardfs_inode_sus_path(struct inode *inode, uid_t uid, boo
 		return false;
 	*hide = false;
 	lower = READ_ONCE(SDCARDFS_I(inode)->lower_inode);
-	if (!test_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags) &&
-		(!lower || !lower->i_mapping ||
-		 !test_bit(AS_FLAGS_SUS_PATH_SDCARDFS, &lower->i_mapping->flags)))
+	if (!test_bit(AS_FLAGS_SUS_PATH, &inode->i_state) &&
+		(!lower || !lower->i_mapping || !test_bit(AS_FLAGS_SUS_PATH_SDCARDFS, &lower->i_state)))
 		return true;
 	/* sdcardfs gives Android/data/<pkg> the uid of its app: never hide it from the owner */
 	if (uid_eq(inode->i_uid, current_uid()))
@@ -317,6 +307,13 @@ static bool susfs_is_sdcardfs_inode_sus_path(struct inode *inode, uid_t uid, boo
 static inline void susfs_flag_sdcardfs_lower_inode(struct inode *inode, const char *pathname) {}
 static inline bool susfs_is_sdcardfs_inode_sus_path(struct inode *inode, uid_t uid, bool *hide) { return false; }
 #endif
+
+/* sus_path */
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+DEFINE_STATIC_SRCU(susfs_srcu_sus_path_loop);
+static DEFINE_MUTEX(susfs_mutex_lock_sus_path);
+static LIST_HEAD(LH_SUS_PATH_LOOP);
+const struct qstr susfs_fake_qstr_name = QSTR_INIT("..5.u.S", 7); // used to re-test the dcache lookup, make sure you don't have file named like this!!
 
 void susfs_add_sus_path(void __user **user_info) {
 	struct st_susfs_sus_path info = {0};
@@ -349,18 +346,18 @@ void susfs_add_sus_path(void __user **user_info) {
 			info.err = -ENOENT;
 			goto out_path_put_path;
 		}
-		set_bit(AS_FLAGS_SUS_PATH, &fi->inode.i_mapping->flags);
-		set_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags);
-		SUSFS_LOGI("flagged AS_FLAGS_SUS_PATH on pathname: '%s', fi->nodeid: %llu, fi->inode.i_ino: %lu, fi->inode.i_mapping->flags: 0x%lx\n",
-					info.target_pathname, fi->nodeid, fi->inode.i_ino, fi->inode.i_mapping->flags);
+		set_bit(AS_FLAGS_SUS_PATH, &fi->inode.i_state);
+		set_bit(AS_FLAGS_SUS_PATH, &inode->i_state);
+		SUSFS_LOGI("flagged AS_FLAGS_SUS_PATH on pathname: '%s', fi->nodeid: %llu, fi->inode.i_ino: %lu, fi->inode.i_state: 0x%lx\n",
+					info.target_pathname, fi->nodeid, fi->inode.i_ino, fi->inode.i_state);
 		info.err = 0;
 		goto out_path_put_path;
 	}
 
+	set_bit(AS_FLAGS_SUS_PATH, &inode->i_state);
+	SUSFS_LOGI("flagged AS_FLAGS_SUS_PATH on pathname: '%s', ino: '%lu', inode->i_state: 0x%lx\n",
+			info.target_pathname, inode->i_ino, inode->i_state);
 	susfs_flag_sdcardfs_lower_inode(inode, info.target_pathname);
-	set_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags);
-	SUSFS_LOGI("flagged AS_FLAGS_SUS_PATH on pathname: '%s', ino: '%lu', inode->i_mapping->flags: 0x%lx\n",
-				info.target_pathname, inode->i_ino, inode->i_mapping->flags);
 	info.err = 0;
 out_path_put_path:
 	path_put(&path);
@@ -430,15 +427,15 @@ static void susfs_run_sus_path_loop(void) {
 					path_put(&path);
 					continue;
 				}
-				set_bit(AS_FLAGS_SUS_PATH, &fi->inode.i_mapping->flags);
-				set_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags);
-				SUSFS_LOGI("re-flag AS_FLAGS_SUS_PATH on path '%s', fi->inode.i_ino: '%lu', fi->inode.i_mapping->flags: 0x%lx\n",
-						cursor->target_pathname, fi->inode.i_ino, fi->inode.i_mapping->flags);
+				set_bit(AS_FLAGS_SUS_PATH, &fi->inode.i_state);
+				set_bit(AS_FLAGS_SUS_PATH, &inode->i_state);
+				SUSFS_LOGI("re-flag AS_FLAGS_SUS_PATH on path '%s', fi->inode.i_ino: '%lu', fi->inode.i_state: 0x%lx\n",
+						cursor->target_pathname, fi->inode.i_ino, fi->inode.i_state);
 			} else {
+				set_bit(AS_FLAGS_SUS_PATH, &inode->i_state);
+				SUSFS_LOGI("re-flag AS_FLAGS_SUS_PATH on path '%s', inode->i_ino: '%lu', inode->i_state: 0x%lx\n",
+						cursor->target_pathname, inode->i_ino, inode->i_state);
 				susfs_flag_sdcardfs_lower_inode(inode, cursor->target_pathname);
-				set_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags);
-				SUSFS_LOGI("re-flag AS_FLAGS_SUS_PATH on path '%s', inode->i_ino: '%lu', inode->i_mapping->flags: 0x%lx\n",
-						cursor->target_pathname, inode->i_ino, inode->i_mapping->flags);
 			}
 			path_put(&path);
 		}
@@ -447,81 +444,28 @@ static void susfs_run_sus_path_loop(void) {
 	revert_creds(saved);
 }
 
-
-__attribute__((hot)) bool susfs_is_inode_sus_path(struct inode *inode)
-{
-	uid_t uid = current_uid().val % 100000;
-	struct fuse_inode *fi = NULL;
-	bool hide_sdcardfs = false;
-
-	if (uid < 10000) {
-		return false;
-	}
-
-	if (!inode->i_mapping) {
-		SUSFS_LOGE("inode->i_mapping is NULL\n");
-		return false;
-	}
-
-	if (inode->i_sb->s_magic == FUSE_SUPER_MAGIC) {
-		fi = get_fuse_inode(inode);
-		if (!fi || !fi->inode.i_mapping) {
-			SUSFS_LOGE("fi || fi->inode.i_mapping is NULL\n");
-			return false;
-		}
-
-		if (unlikely(test_bit(AS_FLAGS_SUS_PATH, &fi->inode.i_mapping->flags) &&
-			likely(!susfs_is_uid_allowed_for_sus_path(uid))))
-		{
-			//SUSFS_LOGI("hiding path with ino '%lu'\n", inode->i_ino);
-			return true;
-		}
-		return false;
-	}
-
-	if (susfs_is_sdcardfs_inode_sus_path(inode, uid, &hide_sdcardfs))
-		return hide_sdcardfs;
-
-	if (unlikely(test_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags) &&
-		likely(!susfs_is_uid_allowed_for_sus_path(uid))))
-	{
-		//SUSFS_LOGI("hiding path with ino '%lu'\n", inode->i_ino);
-		return true;
-	}
-
-	return false;
-}
-
 /*****************************************/
 /* sus_path uid filter (bitmap)          */
 /*****************************************/
-/* The uids of the apps that are denied to see the added sus paths.
- * Other uids within the app uid range (10000 - 19999) are still able
- * to see all added sus paths.
- * Effective only on process with uid >= 10000 
- */
+/* The uids of the apps that are denied to see the added sus paths. */
 struct susfs_sus_path_uid_filter_bitmap {
-	struct rcu_head                 rcu;
-	unsigned long                   bits[SUSFS_UID_FILTER_BITMAP_LEN];
+	struct rcu_head			rcu;
+	unsigned long			bits[SUSFS_UID_FILTER_BITMAP_LEN];
 };
 
 static struct susfs_sus_path_uid_filter_bitmap __rcu *sus_path_uid_filter_bitmap;
 static DEFINE_MUTEX(susfs_mutex_lock_sus_path_uid_filter);
 /*
- * The app package names of the apps that are currently allowed to see
- * the added sus paths. They are stored so that the uids of the apps can
- * be resolved again whenever the apps are installed or uninstalled,
- * because the uid of an app changes when the app is reinstalled.
+ * The app package names of the apps that are currently filtered.
+ * They are stored so that the uids of the apps can be resolved again whenever
+ * the apps are installed or uninstalled, because the uid of an app changes
+ * when the app is reinstalled.
  * Protected by susfs_mutex_lock_sus_path_uid_filter.
  */
 static char *susfs_sus_path_app_strings = NULL;
 /* Ensures that there is only one resolving thread running at the same time */
 static atomic_t susfs_sus_path_app_strings_running = ATOMIC_INIT(0);
 
-/*
- * Checks whether the given string is a valid app package name.
- * Returns true if it is a valid app package name.
- */
 static bool susfs_is_valid_sus_path_app_name(const char *app_name) {
 	const char *p = app_name;
 	size_t len = strlen(app_name);
@@ -607,13 +551,13 @@ static int susfs_resolve_sus_path_app_uid(const char *app_name, uid_t *uid) {
 		}
 
 		/* packages.list format: <package> <uid> <gid> ... */
-		pkg_name = strsep(&line, " \t");
+		pkg_name = strsep(&line, " 	");
 		if (!pkg_name || *pkg_name == '\0') {
 			line = tmp;
 			continue;
 		}
 
-		uid_str = strsep(&line, " \t");
+		uid_str = strsep(&line, " 	");
 		if (!uid_str || *uid_str == '\0') {
 			line = tmp;
 			continue;
@@ -630,7 +574,7 @@ static int susfs_resolve_sus_path_app_uid(const char *app_name, uid_t *uid) {
 			vfree(buf);
 
 			if (*uid < SUSFS_UID_FILTER_MIN_UID ||
-				*uid > SUSFS_UID_FILTER_MAX_UID)
+			    *uid > SUSFS_UID_FILTER_MAX_UID)
 				return -EINVAL;
 
 			return 0;
@@ -680,8 +624,8 @@ static int susfs_parse_sus_path_app_names(char *app_str, unsigned long *bits, bo
 
 		if (uid < SUSFS_UID_FILTER_MIN_UID || uid > SUSFS_UID_FILTER_MAX_UID) {
 			SUSFS_LOGE("the uid %u of the app '%s' is out of the allowed range [%d, %d]\n",
-						uid, token, SUSFS_UID_FILTER_MIN_UID,
-						SUSFS_UID_FILTER_MAX_UID);
+					uid, token, SUSFS_UID_FILTER_MIN_UID,
+					SUSFS_UID_FILTER_MAX_UID);
 			if (!skip_failed)
 				return -EINVAL;
 			continue;
@@ -735,9 +679,9 @@ void susfs_set_sus_path_uid_filter(void __user **user_info) {
 	app_str_len = strlen(info->app_strings);
 
 	/*
-	* The app names are stored as they are, so that the uids of the apps can
-	* be resolved again later on, when the apps are installed or uninstalled.
-	*/
+	 * The app names are stored as they are, so that the uids of the apps can
+	 * be resolved again later on, when the apps are installed or uninstalled.
+	 */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0)
 	new_app_strings = susfs_kvmalloc(app_str_len + 1, GFP_KERNEL | __GFP_ZERO);
 #else
@@ -756,10 +700,10 @@ void susfs_set_sus_path_uid_filter(void __user **user_info) {
 	}
 
 	/*
-	* The data paths of the apps cannot be accessed with the selinux
-	* restrictions of the calling process, hence the selinux domain is
-	* switched to the KernelSU one before the uids are resolved.
-	*/
+	 * The data paths of the apps cannot be accessed with the selinux
+	 * restrictions of the calling process, hence the selinux domain is
+	 * switched to the KernelSU one before the uids are resolved.
+	 */
 	orig_cred = susfs_switch_to_ksu_domain();
 	if (!orig_cred) {
 		err = -EINVAL;
@@ -777,11 +721,11 @@ void susfs_set_sus_path_uid_filter(void __user **user_info) {
 		goto out_free_new_bitmap;
 
 	/*
-	* Publish the new bitmap and drop the old one.
-	* The mutex serializes the writers, while the readers are protected
-	* by RCU, hence the readers always see a consistent bitmap and they
-	* never access a freed bitmap.
-	*/
+	 * Publish the new bitmap and drop the old one.
+	 * The mutex serializes the writers, while the readers are protected
+	 * by RCU, hence the readers always see a consistent bitmap and they
+	 * never access a freed bitmap.
+	 */
 	mutex_lock(&susfs_mutex_lock_sus_path_uid_filter);
 	old_bitmap = rcu_dereference_protected(sus_path_uid_filter_bitmap, lockdep_is_held(&susfs_mutex_lock_sus_path_uid_filter));
 	rcu_assign_pointer(sus_path_uid_filter_bitmap, new_bitmap);
@@ -828,10 +772,10 @@ static int susfs_sus_path_app_strings_worker(void *data) {
 	int ret = 0;
 
 	/*
-	* The data paths of the apps cannot be accessed with the selinux
-	* restrictions of the default domain of the thread, hence the selinux
-	* domain is switched to the KernelSU one.
-	*/
+	 * The data paths of the apps cannot be accessed with the selinux
+	 * restrictions of the default domain of the thread, hence the selinux
+	 * domain is switched to the KernelSU one.
+	 */
 	orig_cred = susfs_switch_to_ksu_domain();
 	if (!orig_cred)
 		goto out;
@@ -863,9 +807,9 @@ static int susfs_sus_path_app_strings_worker(void *data) {
 		goto out_restore_creds;
 
 	/*
-	* The old bitmap is zeroed and the newly resolved uids are mapped into
-	* the new one, which is then published to the readers.
-	*/
+	 * The old bitmap is zeroed and the newly resolved uids are mapped into
+	 * the new one, which is then published to the readers.
+	 */
 	mutex_lock(&susfs_mutex_lock_sus_path_uid_filter);
 	old_bitmap = rcu_dereference_protected(sus_path_uid_filter_bitmap, lockdep_is_held(&susfs_mutex_lock_sus_path_uid_filter));
 	rcu_assign_pointer(sus_path_uid_filter_bitmap, new_bitmap);
@@ -907,8 +851,9 @@ void susfs_parse_sus_path_app_strings(void) {
 }
 
 /*
- * Lockless lookup for the sus_path hiding path.
- * Returns true if the uid is denied to see the added sus paths by the sus path uid filter.
+ * Lockless lookup for the sus path hiding path.
+ * Returns true if the uid is denied to see the added sus paths by the
+ * sus path uid filter.
  */
 bool susfs_is_uid_allowed_for_sus_path(uid_t uid) {
 	struct susfs_sus_path_uid_filter_bitmap *bitmap;
@@ -928,9 +873,58 @@ bool susfs_is_uid_allowed_for_sus_path(uid_t uid) {
 			return true;
 		}
 	}
-
 	rcu_read_unlock();
+
 	return false;
+}
+
+/* - Please note that path inside /sdcard will be still visible to MediaProvider module,
+ *   since the uid of path like /sdcard/TWRP will be the uid of your MediaProvider module.
+ */
+bool susfs_is_inode_sus_path(struct inode *inode)
+{
+	uid_t uid = current_uid().val % 100000;
+	struct fuse_inode *fi = NULL;
+	bool hide_sdcardfs = false;
+
+	if (uid < 10000) {
+		return false;
+	}
+
+	if (!inode->i_mapping) {
+		SUSFS_LOGE("inode->i_mapping is NULL\n");
+		return false;
+	}
+
+	if (inode->i_sb->s_magic == FUSE_SUPER_MAGIC) {
+		fi = get_fuse_inode(inode);
+		if (!fi || !fi->inode.i_mapping) {
+			SUSFS_LOGE("fi || fi->inode.i_mapping is NULL\n");
+			return false;
+		}
+
+		if (unlikely(test_bit(AS_FLAGS_SUS_PATH, &fi->inode.i_state) &&
+			likely(!susfs_is_uid_allowed_for_sus_path(uid))))
+		{
+			return true;
+		}
+		return false;
+	}
+
+	if (susfs_is_sdcardfs_inode_sus_path(inode, uid, &hide_sdcardfs))
+		return hide_sdcardfs;
+
+	if (unlikely(test_bit(AS_FLAGS_SUS_PATH, &inode->i_state) &&
+		likely(!susfs_is_uid_allowed_for_sus_path(uid))))
+	{
+		return true;
+	}
+
+	return false;
+}
+
+int susfs_get_data_path(struct path *path) {
+	return kern_path("/data", LOOKUP_FOLLOW, path);
 }
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 
@@ -1014,9 +1008,9 @@ static int susfs_mark_inode_sus_kstat(char *target_pathname, struct st_susfs_sus
 		if (err)
 			goto out_path_put_path;
 
-		set_bit(AS_FLAGS_SUS_KSTAT, &fi->inode.i_mapping->flags);
-		SUSFS_LOGI("marked AS_FLAGS_SUS_KSTAT on pathname: '%s', is_fuse: %d, fi->inode.i_sb->s_dev: %u, fi->nodeid: %llu, fi->inode.i_ino: %lu, fi->inode.i_mapping->flags: 0x%lx, spoofed_mnt_id: '%d'\n",
-					target_pathname, new_entry->is_fuse, fi->inode.i_sb->s_dev, fi->nodeid, fi->inode.i_ino, fi->inode.i_mapping->flags, new_entry->spoofed_mnt_id);
+		set_bit(AS_FLAGS_SUS_KSTAT, &fi->inode.i_state);
+		SUSFS_LOGI("marked AS_FLAGS_SUS_KSTAT on pathname: '%s', is_fuse: %d, fi->inode.i_sb->s_dev: %u, fi->nodeid: %llu, fi->inode.i_ino: %lu, fi->inode.i_state: 0x%lx, spoofed_mnt_id: '%d'\n",
+					target_pathname, new_entry->is_fuse, fi->inode.i_sb->s_dev, fi->nodeid, fi->inode.i_ino, fi->inode.i_state, new_entry->spoofed_mnt_id);
 		goto out_path_put_path;
 	}
 
@@ -1035,9 +1029,9 @@ static int susfs_mark_inode_sus_kstat(char *target_pathname, struct st_susfs_sus
 	if (err)
 		goto out_path_put_path;
 
-	set_bit(AS_FLAGS_SUS_KSTAT, &inode->i_mapping->flags);
-	SUSFS_LOGI("marked AS_FLAGS_SUS_KSTAT on pathname: '%s', is_fuse: %d, inode->i_sb->s_dev: %u,  inode->i_ino: %lu, inode->i_mapping->flags: 0x%lx, spoofed_mnt_id: '%d'\n",
-				target_pathname, new_entry->is_fuse, inode->i_sb->s_dev, inode->i_ino, inode->i_mapping->flags, new_entry->spoofed_mnt_id);
+	set_bit(AS_FLAGS_SUS_KSTAT, &inode->i_state);
+	SUSFS_LOGI("marked AS_FLAGS_SUS_KSTAT on pathname: '%s', is_fuse: %d, inode->i_sb->s_dev: %u,  inode->i_ino: %lu, inode->i_state: 0x%lx, spoofed_mnt_id: '%d'\n",
+				target_pathname, new_entry->is_fuse, inode->i_sb->s_dev, inode->i_ino, inode->i_state, new_entry->spoofed_mnt_id);
 
 out_path_put_path:
 	path_put(&path);
@@ -1223,7 +1217,7 @@ __attribute__((hot)) bool susfs_is_inode_sus_kstat(struct inode *inode, bool *ou
 			SUSFS_LOGE("fi || fi->inode.i_mapping is NULL\n");
 			return false;
 		}
-		if (test_bit(AS_FLAGS_SUS_KSTAT, &fi->inode.i_mapping->flags)) {
+		if (test_bit(AS_FLAGS_SUS_KSTAT, &fi->inode.i_state)) {
 			*out_is_fuse = true;
 			return true;
 		}
@@ -1233,7 +1227,7 @@ __attribute__((hot)) bool susfs_is_inode_sus_kstat(struct inode *inode, bool *ou
 		SUSFS_LOGE("inode->i_mapping is NULL\n");
 		return false;
 	}
-	if (test_bit(AS_FLAGS_SUS_KSTAT, &inode->i_mapping->flags))
+	if (test_bit(AS_FLAGS_SUS_KSTAT, &inode->i_state))
 		return true;
 	return false;
 }
@@ -1693,8 +1687,8 @@ void susfs_add_open_redirect(void __user **user_info) {
 		hash_add_rcu(OPEN_REDIRECT_HLIST, &new_entry_target->node, new_entry_target->target_ino);
 		hash_add_rcu(OPEN_REDIRECT_HLIST, &new_entry_redirected->node, new_entry_redirected->target_ino);
 		// we need to mark both target and redirected path inode just for spoofing readlink as well
-		set_bit(AS_FLAGS_OPEN_REDIRECT, &redirected_inode->i_mapping->flags);
-		set_bit(AS_FLAGS_OPEN_REDIRECT, &target_inode->i_mapping->flags);
+		set_bit(AS_FLAGS_OPEN_REDIRECT, &redirected_inode->i_state);
+		set_bit(AS_FLAGS_OPEN_REDIRECT, &target_inode->i_state);
 		mutex_unlock(&susfs_mutex_lock_open_redirect);
 		synchronize_srcu(&susfs_srcu_open_redirect);
 		if (is_second_dup_found)
@@ -1711,8 +1705,8 @@ void susfs_add_open_redirect(void __user **user_info) {
 	hash_add_rcu(OPEN_REDIRECT_HLIST, &new_entry_target->node, new_entry_target->target_ino);
 	hash_add_rcu(OPEN_REDIRECT_HLIST, &new_entry_redirected->node, new_entry_redirected->target_ino);
 	// we need to mark both target and redirected path inode just for spoofing readlink as well
-	set_bit(AS_FLAGS_OPEN_REDIRECT, &redirected_inode->i_mapping->flags);
-	set_bit(AS_FLAGS_OPEN_REDIRECT, &target_inode->i_mapping->flags);
+	set_bit(AS_FLAGS_OPEN_REDIRECT, &redirected_inode->i_state);
+	set_bit(AS_FLAGS_OPEN_REDIRECT, &target_inode->i_state);
 	mutex_unlock(&susfs_mutex_lock_open_redirect);
 	info.err = 0;
 
@@ -1866,7 +1860,7 @@ void susfs_add_sus_map(void __user **user_info) {
 		info.err = -ENOENT;
 		goto out_path_put_path;
 	}
-	set_bit(AS_FLAGS_SUS_MAP, &inode->i_mapping->flags);
+	set_bit(AS_FLAGS_SUS_MAP, &inode->i_state);
 	SUSFS_LOGI("pathname: '%s', is flagged as AS_FLAGS_SUS_MAP\n", info.target_pathname);
 	info.err = 0;
 out_path_put_path:
@@ -1879,18 +1873,11 @@ out_copy_to_user:
 }
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 
-/* priority uid filter */
 #ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
-/*****************************************/
-/* getpriority uid filter (bitmap)       */
-/*****************************************/
-/* The uids that are hidden from the apps that abuse the getpriority syscall
- * to find out the existing uids. Only the uids within the app uid range
- * (10000 - 19999) are supported.
- */
+/* priority uid filter */
 struct susfs_priority_uid_filter_bitmap {
 	struct rcu_head			rcu;
-	unsigned long			bits[SUSFS_UID_FILTER_BITMAP_LEN];
+	unsigned long			bits[SUSFS_PRIORITY_UID_FILTER_BITMAP_LEN];
 };
 
 static struct susfs_priority_uid_filter_bitmap __rcu *priority_uid_filter_bitmap;
@@ -2017,8 +2004,8 @@ static int susfs_resolve_priority_app_uid(const char *app_name, uid_t *uid) {
 
 			vfree(buf);
 
-			if (*uid < SUSFS_UID_FILTER_MIN_UID ||
-			    *uid > SUSFS_UID_FILTER_MAX_UID)
+			if (*uid < SUSFS_PRIORITY_UID_FILTER_MIN_UID ||
+			    *uid > SUSFS_PRIORITY_UID_FILTER_MAX_UID)
 				return -EINVAL;
 
 			return 0;
@@ -2066,16 +2053,16 @@ static int susfs_parse_priority_app_names(char *app_str, unsigned long *bits, bo
 			return ret;
 		}
 
-		if (uid < SUSFS_UID_FILTER_MIN_UID || uid > SUSFS_UID_FILTER_MAX_UID) {
+		if (uid < SUSFS_PRIORITY_UID_FILTER_MIN_UID || uid > SUSFS_PRIORITY_UID_FILTER_MAX_UID) {
 			SUSFS_LOGE("the uid %u of the app '%s' is out of the allowed range [%d, %d]\n",
-					uid, token, SUSFS_UID_FILTER_MIN_UID,
-					SUSFS_UID_FILTER_MAX_UID);
+					uid, token, SUSFS_PRIORITY_UID_FILTER_MIN_UID,
+					SUSFS_PRIORITY_UID_FILTER_MAX_UID);
 			if (!skip_failed)
 				return -EINVAL;
 			continue;
 		}
 
-		set_bit(uid - SUSFS_UID_FILTER_MIN_UID, bits);
+		set_bit(uid - SUSFS_PRIORITY_UID_FILTER_MIN_UID, bits);
 		SUSFS_LOGI("app_name '%s', uid '%u' is now added to priority_uid_filter_bitmap\n", token, uid);
 	}
 
@@ -2303,14 +2290,14 @@ bool susfs_is_priority_uid_filtered(uid_t uid) {
 
 	uid_t app_id = uid % 100000;
 
-	if (app_id < SUSFS_UID_FILTER_MIN_UID ||
-		app_id > SUSFS_UID_FILTER_MAX_UID)
+	if (app_id < SUSFS_PRIORITY_UID_FILTER_MIN_UID ||
+		app_id > SUSFS_PRIORITY_UID_FILTER_MAX_UID)
 		return false;
 
 	/* no need rcu_read_lock() and rcu_read_unlock() here as caller already holds it */
 	bitmap = rcu_dereference(priority_uid_filter_bitmap);
 	if (likely(bitmap)) {
-		if (test_bit(app_id - SUSFS_UID_FILTER_MIN_UID, bitmap->bits)) {
+		if (test_bit(app_id - SUSFS_PRIORITY_UID_FILTER_MIN_UID, bitmap->bits)) {
 			//SUSFS_LOGI("uid '%u' is filtered\n", uid);
 			return true;
 		}
