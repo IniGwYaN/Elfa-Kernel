@@ -17,6 +17,25 @@
 
 #include <asm/uaccess.h>
 #include <asm/unistd.h>
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#include "mount.h"
+#endif
+#ifdef CONFIG_KSU_SUSFS
+extern struct static_key_true ksu_is_init_rc_hook_enabled;
+extern void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr);
+extern struct static_key_true ksu_su_compat_enabled;
+extern bool __ksu_is_allow_uid_for_current(uid_t uid);
+extern int ksu_handle_stat(int *dfd, struct filename **filename, int *flags);
+#endif // #ifdef CONFIG_KSU_SUSFS
+
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+extern bool susfs_is_inode_sus_kstat(struct inode *inode, bool *out_is_fuse);
+extern void susfs_sus_kstat_spoof_generic_fillattr(struct inode *inode, struct kstat *stat, u32 result_mask);
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+extern int susfs_open_redirect_spoof_vfs_readlink(struct inode *inode, char __user *buffer, int buflen);
+#endif // #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 
 void generic_fillattr(struct inode *inode, struct kstat *stat)
 {
@@ -37,27 +56,6 @@ void generic_fillattr(struct inode *inode, struct kstat *stat)
 
 EXPORT_SYMBOL(generic_fillattr);
 
-#ifdef CONFIG_KSU_SUSFS
-#include <linux/susfs.h>
-#include <linux/susfs_def.h>
-#endif // #ifdef CONFIG_KSU_SUSFS
-
-#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-extern bool susfs_is_inode_sus_kstat(struct inode *inode, bool *out_is_fuse);
-extern void susfs_sus_kstat_spoof_generic_fillattr(struct inode *inode, struct kstat *stat, u32 result_mask);
-#endif // #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-extern int susfs_open_redirect_spoof_vfs_readlink(struct inode *inode, char __user *buffer, int buflen);
-#endif // #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-
-#ifdef CONFIG_KSU_SUSFS
-extern struct static_key_true ksu_is_init_rc_hook_enabled;
-extern void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr);
-extern struct static_key_true ksu_su_compat_enabled;
-extern bool __ksu_is_allow_uid_for_current(uid_t uid);
-extern int ksu_handle_stat(int *dfd, struct filename **filename, int *flags);
-#endif // #ifdef CONFIG_KSU_SUSFS
-
 /**
  * vfs_getattr_nosec - getattr without security checks
  * @path: file to get attributes from
@@ -74,32 +72,50 @@ int vfs_getattr_nosec(struct path *path, struct kstat *stat)
 {
 	struct inode *inode = d_backing_inode(path->dentry);
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-	u32 sus_result_mask = 0;
-#endif // #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+	/*
+	 * Backport note for 4.9 (LawRun CAF sdm845).
+	 *
+	 * Upstream SUSFS drives this from `stat->result_mask`, but 4.9's
+	 * `struct kstat` (include/linux/stat.h) has no result_mask field at
+	 * all -- that arrived with the 5.x stat rework, along with the
+	 * request_mask/query_flags arguments to ->getattr(). So the mask is
+	 * tracked in a local here and handed to the SUSFS helper explicitly,
+	 * which is the only place it is consumed anyway.
+	 */
+	u32 susfs_mask = 0;
+#endif
 
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-	if (susfs_is_current_app_uid()) {
+	{
 		bool is_fuse = false;
-		if (susfs_is_inode_sus_kstat(inode, &is_fuse)) {
-			sus_result_mask = is_fuse ? STATX_SUS_KSTAT_FUSE : STATX_SUS_KSTAT;
-		}
-	}
-#endif // #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
 
+		/* Upstream SUSFS gates the kstat spoof on the caller being an
+		 * app uid (>= 10000), so system/root callers never get a spoofed
+		 * stat.  Local 4.9 had the mask computed for every caller; restore
+		 * the upstream gate. */
+		if (susfs_is_current_app_uid() &&
+		    susfs_is_inode_sus_kstat(inode, &is_fuse))
+			susfs_mask = is_fuse ? STATX_SUS_KSTAT_FUSE : STATX_SUS_KSTAT;
+	}
+#endif
 	if (inode->i_op->getattr) {
 		int err = inode->i_op->getattr(path->mnt, path->dentry, stat);
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-		if (!err && sus_result_mask)
-			susfs_sus_kstat_spoof_generic_fillattr(inode, stat, sus_result_mask);
-#endif // #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+		if (!err && susfs_mask) {
+			susfs_sus_kstat_spoof_generic_fillattr(inode, stat, susfs_mask);
+			return err;
+		}
+#endif
 		return err;
 	}
 
 	generic_fillattr(inode, stat);
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-	if (sus_result_mask)
-		susfs_sus_kstat_spoof_generic_fillattr(inode, stat, sus_result_mask);
-#endif // #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+	if (susfs_mask) {
+		susfs_sus_kstat_spoof_generic_fillattr(inode, stat, susfs_mask);
+		return 0;
+	}
+#endif
 	return 0;
 }
 
@@ -128,11 +144,13 @@ int vfs_fstat(unsigned int fd, struct kstat *stat)
 		if (static_branch_unlikely(&ksu_is_init_rc_hook_enabled))
 			ksu_handle_vfs_fstat(fd, &stat->size);
 #endif // #ifdef CONFIG_KSU_SUSFS
+
 		fdput(f);
 	}
 	return error;
 }
 EXPORT_SYMBOL(vfs_fstat);
+
 
 int vfs_fstatat(int dfd, const char __user *filename, struct kstat *stat,
 		int flag)
@@ -140,6 +158,12 @@ int vfs_fstatat(int dfd, const char __user *filename, struct kstat *stat,
 	struct path path;
 	int error = -EINVAL;
 	unsigned int lookup_flags = 0;
+#ifdef CONFIG_KSU_SUSFS
+	struct filename *fname = NULL;
+	extern int filename_lookup(int dfd, struct filename *name, unsigned flags,
+					struct path *path, struct path *root);
+#endif
+
 
 	if ((flag & ~(AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT |
 		      AT_EMPTY_PATH)) != 0)
@@ -149,19 +173,24 @@ int vfs_fstatat(int dfd, const char __user *filename, struct kstat *stat,
 		lookup_flags |= LOOKUP_FOLLOW;
 	if (flag & AT_EMPTY_PATH)
 		lookup_flags |= LOOKUP_EMPTY;
-#ifdef CONFIG_KSU_SUSFS
-	if (likely(!susfs_is_current_proc_no_su()) &&
-	    static_branch_likely(&ksu_su_compat_enabled)) {
-		struct filename *fname = getname_flags(filename, lookup_flags, NULL);
-		if (!IS_ERR(fname)) {
-			if (unlikely(__ksu_is_allow_uid_for_current(current_uid().val)))
-				ksu_handle_stat(&dfd, &fname, &flag);
-			putname(fname);
-		}
-	}
-#endif // #ifdef CONFIG_KSU_SUSFS
 retry:
+#ifdef CONFIG_KSU_SUSFS
+	fname = getname_flags(filename, lookup_flags, NULL);
+
+	if (likely(susfs_is_current_proc_no_su()))
+		goto orig_flow;
+
+	if (static_branch_likely(&ksu_su_compat_enabled)) {
+		if (unlikely(__ksu_is_allow_uid_for_current(current_uid().val)))
+			ksu_handle_stat(&dfd, &fname, &flag);
+	}
+
+orig_flow:
+	error = filename_lookup(dfd, fname, lookup_flags, &path, NULL);
+	// no putname(fname) here as filename_lookup() has it done for us already;
+#else
 	error = user_path_at(dfd, filename, lookup_flags, &path);
+#endif
 	if (error)
 		goto out;
 
@@ -199,7 +228,7 @@ static int cp_old_stat(struct kstat *stat, struct __old_kernel_stat __user * sta
 {
 	static int warncount = 5;
 	struct __old_kernel_stat tmp;
-
+	
 	if (warncount > 0) {
 		warncount--;
 		printk(KERN_WARNING "VFS: Warning: %s using old stat() call. Recompile your binary.\n",
@@ -224,7 +253,7 @@ static int cp_old_stat(struct kstat *stat, struct __old_kernel_stat __user * sta
 #if BITS_PER_LONG == 32
 	if (stat->size > MAX_NON_LFS)
 		return -EOVERFLOW;
-#endif
+#endif	
 	tmp.st_size = stat->size;
 	tmp.st_atime = stat->atime.tv_sec;
 	tmp.st_mtime = stat->mtime.tv_sec;
@@ -352,6 +381,7 @@ SYSCALL_DEFINE4(newfstatat, int, dfd, const char __user *, filename,
 	struct kstat stat;
 	int error;
 
+
 	error = vfs_fstatat(dfd, filename, &stat, flag);
 	if (error)
 		return error;
@@ -392,20 +422,20 @@ retry:
 			if (!error) {
 				touch_atime(&path);
 #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-				if (SUSFS_IS_INODE_OPEN_REDIRECT(inode)) {
-					error = susfs_open_redirect_spoof_vfs_readlink(inode, buf, bufsiz);
-					if (error != -ENOENT)
-						goto out_readlink_put;
-				}
-#endif // #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-				error = inode->i_op->readlink(path.dentry,
-							      buf, bufsiz);
+			if (SUSFS_IS_INODE_OPEN_REDIRECT(inode)) {
+				error = susfs_open_redirect_spoof_vfs_readlink(inode, buf, bufsiz);
+				if (error != -ENOENT)
+					goto out_readlink_put;
 			}
+#endif // #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+			error = inode->i_op->readlink(path.dentry,
+						      buf, bufsiz);
 		}
+	}
 #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 out_readlink_put:
 #endif // #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-		path_put(&path);
+	path_put(&path);
 		if (retry_estale(error, lookup_flags)) {
 			lookup_flags |= LOOKUP_REVAL;
 			goto retry;
