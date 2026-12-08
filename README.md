@@ -17,14 +17,6 @@ Run the `build-kernel.yml` workflow (Actions → Run workflow). Variant: `dynami
 - POCO F1 (beryllium)
 - Kernel 4.9.337
 
-## Verify GPU
-
-```sh
-cat /sys/class/kgsl/kgsl-3d0/gpuclk
-```
-
-Should ramp up to 338/425/487/600 MHz under load.
-
 ## Related Projects
 
 - [BakaSU](https://github.com/Baka-SU/BakaSU)
