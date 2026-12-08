@@ -1,6 +1,17 @@
 --- a/security/selinux/selinuxfs.c
 +++ b/security/selinux/selinuxfs.c
-@@ -787,6 +787,11 @@
+@@ -560,6 +560,10 @@
+ 	ssize_t length;
+ 
+ 	length = task_has_security(current, SECURITY__CHECK_CONTEXT);
++	/* hide adbroot/adbd context validation probes */
++	if (strstr(buf, "adbroot") || strstr(buf, "adbd"))
++		return -EINVAL;
++
+ 	if (length)
+ 		goto out;
+ 
+@@ -787,6 +791,11 @@
  	length = -EINVAL;
  	if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
  		goto out;
@@ -12,7 +23,7 @@
  
  	length = security_context_str_to_sid(scon, &ssid, GFP_KERNEL);
  	if (length)
-@@ -797,6 +802,14 @@
+@@ -797,6 +806,14 @@
  		goto out;
  
  	security_compute_av_user(ssid, tsid, tclass, &avd);
@@ -27,3 +38,17 @@
  
  	length = scnprintf(buf, SIMPLE_TRANSACTION_LIMIT,
  			  "%x %x %x %x %u %x",
+
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -5943,6 +5943,10 @@
+ 	}
+ 
+ 	/*
++	/* hide adbroot/adbd setprocattr probes (DirtySepolicy / AOSP-su) */
++	if ((str && strstr(str, "adbroot")) || (str && strstr(str, "adbd")))
++		return -EINVAL;
++
+ 	 * Basic control over ability to set these attributes at all.
+ 	 * current == p, but we'll pass them separately in case the
+ 	 * above restriction is ever removed.
