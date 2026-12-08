@@ -1,5 +1,3 @@
-name: Build Elfa kernel (Poco F1 beryllium)
-
 on:
   workflow_call:
     inputs:
@@ -7,16 +5,48 @@ on:
         type: string
         required: false
         default: 'dynamic'
+      undervolt:
+        type: string
+        required: false
+        default: ''
+      overclock:
+        type: string
+        required: false
+        default: ''
+      mode:
+        type: string
+        required: false
+        default: 'full'
+    outputs:
+      run_id:
+        description: Run id eksekusi ini
+        value: ${{ jobs.build-kernel.outputs.run_id }}
   workflow_dispatch:
     inputs:
       variant:
         description: 'Varian partisi fstab: default (System_Ext), nse (Non-System_Ext), dynamic (tanpa injection)'
         required: true
         type: choice
-        options:
-          - default
-          - nse
-          - dynamic
+        options: [default, nse, dynamic]
+      undervolt:
+        description: Baris CONFIG tambahan undervolt (opsional)
+        required: false
+        type: string
+        default: ''
+      overclock:
+        description: Baris CONFIG tambahan overclock (opsional)
+        required: false
+        type: string
+        default: ''
+      mode:
+        description: quick=hanya kompilasi, full=build+pack
+        required: false
+        type: choice
+        options: [full, quick]
+        default: full
+
+permissions:
+  contents: read
 
 env:
   # Device env
@@ -87,7 +117,7 @@ env:
   KPM_KPATCH_NEXT: "false"
   KPM_PATCH_SOURCE: ""
 
-  BASEBAND_GUARD_ENABLE: "false"
+  BASEBAND_GUARD_ENABLE: "true"
   BASEBAND_GUARD_BOOT: "false"
 
   GENERATE_DTB: "false"
@@ -108,10 +138,16 @@ jobs:
     container:
       image: ubuntu:focal
       options: --dns 8.8.8.8 --dns 8.8.4.4
+    outputs:
+      run_id: ${{ github.run_id }}
     env:
       CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
       CCACHE_NOHASHDIR: "true"
       CCACHE_HARDLINK: "true"
+      VARIANT: ${{ inputs.variant }}
+      MODE: ${{ inputs.mode }}
+      UNDERVOLT: ${{ inputs.undervolt }}
+      OVERCLOCK: ${{ inputs.overclock }}
 
     steps:
       - name: Install git (pre-checkout)
@@ -192,6 +228,15 @@ jobs:
           add 'CONFIG_HZ_300=y'
           add 'CONFIG_ZRAM_WRITEBACK=y'
 
+      - name: Apply variant knobs (undervolt/overclock)
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel
+          KCFG=arch/arm64/configs/vendor/xiaomi/beryllium.config
+          [ -n "${{ env.UNDERVOLT }}" ] && printf '%s\n' "${{ env.UNDERVOLT }}" >> "$KCFG"
+          [ -n "${{ env.OVERCLOCK }}" ] && printf '%s\n' "${{ env.OVERCLOCK }}" >> "$KCFG"
+          echo '[+] Variant knobs applied (if any).'
+
       - name: Built-in perf defaults
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
@@ -239,7 +284,7 @@ jobs:
       - name: Build Process
         uses: ./.github/workflows/build-process
       - name: Inject DTB fstab (fix init mount of logical partitions)
-        if: env.VARIANT != 'dynamic'
+        if: env.MODE == 'full' && env.VARIANT != 'dynamic'
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE/device_kernel/out/arch/${{ env.KERNEL_ARCH }}/boot
@@ -248,11 +293,14 @@ jobs:
           python3 $GITHUB_WORKSPACE/.github/workflows/inject_fstab.py Image.gz-dtb Image.gz-dtb "$DTC"
 
       - name: Tag artifact with variant
+        if: env.MODE == 'full'
         shell: bash
         run: |
           echo "ROM_TEXT=${{ env.ROM_TEXT }}-${{ env.VARIANT }}" >> $GITHUB_ENV
       - name: Pack Process
+        if: env.MODE == 'full'
         uses: ./.github/workflows/pack-process
 
       - name: Upload Artifacts
+        if: env.MODE == 'full'
         uses: ./.github/workflows/upload-files
