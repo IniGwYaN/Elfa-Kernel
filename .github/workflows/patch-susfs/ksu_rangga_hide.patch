@@ -1,17 +1,10 @@
-diff --git a/kernel/feature/adb_root.c b/kernel/feature/adb_root.c
-index b5e8338..ccaff9f 100644
 --- a/kernel/feature/adb_root.c
 +++ b/kernel/feature/adb_root.c
-@@ -35,6 +35,22 @@ bool ksu_adb_root __read_mostly = false;
+@@ -35,6 +35,17 @@
  static const char kAdbd[] = "/adbd";
  static const size_t kAdbdLen = sizeof(kAdbd) - 1;
  
 +#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 0)
-+/*
-+ * Match adb-root related SELinux contexts used by user-space tooling.
-+ * The goal is to prevent adb_root from being surfaced through SELinux
-+ * context checks and access queries while keeping the logic centralized.
-+ */
 +bool ksu_adb_root_should_hide_context(const char *context)
 +{
 +    if (!context) {
@@ -25,20 +18,21 @@ index b5e8338..ccaff9f 100644
  static inline long is_exec_adbd(const char *filename)
  {
      size_t len = strlen(filename);
-diff --git a/kernel/feature/adb_root.h b/kernel/feature/adb_root.h
-index 379189a..3c0e875 100644
+
 --- a/kernel/feature/adb_root.h
 +++ b/kernel/feature/adb_root.h
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,10 @@
  #ifndef __KSU_H_ADB_ROOT
  #define __KSU_H_ADB_ROOT
  #include <asm/ptrace.h>
 +#include <linux/version.h>
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 0)
++bool ksu_adb_root_should_hide_context(const char *context);
++#endif
  #include "runtime/ksud.h"
  
  #ifdef CONFIG_KSU_TRACEPOINT_HOOK
-diff --git a/kernel/feature/selinux_hide/selinux_hide_auto.c b/kernel/feature/selinux_hide/selinux_hide_auto.c
-index a37b1d0..a91f220 100644
+
 --- a/kernel/feature/selinux_hide/selinux_hide_auto.c
 +++ b/kernel/feature/selinux_hide/selinux_hide_auto.c
 @@ -24,6 +24,8 @@
@@ -50,7 +44,7 @@ index a37b1d0..a91f220 100644
  #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
  #include "hook/lsm_hook_magic.h"
  #elif LINUX_VERSION_CODE >= KERNEL_VERSION(4, 2, 0) || defined(KSU_COMPAT_HAS_LIST_OF_LSM_HOOKS)
-@@ -194,6 +196,11 @@ static ssize_t my_write_context(struct file *file, char *buf, size_t size)
+@@ -194,6 +196,11 @@
      if (likely(ksu_get_uid_t(current_uid()) < 10000)) {
          return orig_context_write(file, buf, size);
      }
@@ -62,7 +56,7 @@ index a37b1d0..a91f220 100644
      char *canon = NULL;
      u32 sid, len;
      ssize_t length;
-@@ -238,6 +245,33 @@ out:
+@@ -238,6 +245,33 @@
      return length;
  }
  
@@ -96,7 +90,7 @@ index a37b1d0..a91f220 100644
  static ssize_t my_write_access(struct file *file, char *buf, size_t size)
  {
      // apply to all app uids
-@@ -268,6 +302,13 @@ static ssize_t my_write_access(struct file *file, char *buf, size_t size)
+@@ -268,6 +302,13 @@
      if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
          goto out;
  
@@ -110,7 +104,7 @@ index a37b1d0..a91f220 100644
      sconlen = strlen(scon);
      tconlen = strlen(tcon);
  
-@@ -301,6 +342,10 @@ static ssize_t my_write_access(struct file *file, char *buf, size_t size)
+@@ -301,6 +342,10 @@
  
      // stock reads 1; a loader load_policy may have bumped the backup before we load
      avd.seqno = 1;
@@ -121,9 +115,7 @@ index a37b1d0..a91f220 100644
      length = scnprintf(buf, SIMPLE_TRANSACTION_LIMIT, "%x %x %x %x %u %x", avd.allowed, 0xffffffff, avd.auditallow,
                         avd.auditdeny, avd.seqno, avd.flags);
  out:
---- a/kernel/feature/selinux_hide/selinux_hide_auto.c
-+++ b/kernel/feature/selinux_hide/selinux_hide_auto.c
-@@ -360,6 +360,12 @@
+@@ -360,6 +405,12 @@
      if (strcmp(name, "current")) {
          goto call_orig;
      }
@@ -136,4 +128,3 @@ index a37b1d0..a91f220 100644
  
      struct ksu_task_security_struct *tsec;
      struct cred *new;
-
