@@ -280,7 +280,7 @@ jobs:
               echo "[-] Unknown variant: $V"; exit 1
               ;;
           esac
-      - name: Apply SUSFS selinux_hide overlay (port Chimera V5)
+      - name: Apply SELinux core hide patch (adbroot/adbd deny + spoof)
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
