@@ -5,11 +5,7 @@ on:
         type: string
         required: false
         default: 'dynamic'
-      undervolt:
-        type: string
-        required: false
-        default: ''
-      overclock:
+      profile:
         type: string
         required: false
         default: ''
@@ -28,13 +24,8 @@ on:
         required: true
         type: choice
         options: [default, nse, dynamic]
-      undervolt:
-        description: Baris CONFIG tambahan undervolt (opsional)
-        required: false
-        type: string
-        default: ''
-      overclock:
-        description: Baris CONFIG tambahan overclock (opsional)
+      profile:
+        description: Nama profil varian di variants/<profile> (kosongkan utk stock)
         required: false
         type: string
         default: ''
@@ -146,8 +137,7 @@ jobs:
       CCACHE_HARDLINK: "true"
       VARIANT: ${{ inputs.variant }}
       MODE: ${{ inputs.mode }}
-      UNDERVOLT: ${{ inputs.undervolt }}
-      OVERCLOCK: ${{ inputs.overclock }}
+      PROFILE: ${{ inputs.profile }}
 
     steps:
       - name: Install git (pre-checkout)
@@ -228,15 +218,29 @@ jobs:
           add 'CONFIG_HZ_300=y'
           add 'CONFIG_ZRAM_WRITEBACK=y'
 
-      - name: Apply variant knobs (undervolt/overclock)
+      - name: Apply variant profile (undervolt/overclock)
         shell: bash
         run: |
-          cd $GITHUB_WORKSPACE/device_kernel
-          KCFG=arch/arm64/configs/vendor/xiaomi/beryllium.config
-          [ -n "${{ env.UNDERVOLT }}" ] && printf '%s\n' "${{ env.UNDERVOLT }}" >> "$KCFG"
-          [ -n "${{ env.OVERCLOCK }}" ] && printf '%s\n' "${{ env.OVERCLOCK }}" >> "$KCFG"
-          echo '[+] Variant knobs applied (if any).'
-
+          P="${{ env.PROFILE }}"
+          if [ -z "$P" ]; then
+            echo '[-] No variant profile selected; building stock.'
+          else
+            VDIR="$GITHUB_WORKSPACE/variants/$P"
+            if [ ! -d "$VDIR" ]; then
+              echo "[-] Variant profile '$P' not found in variants/"; exit 1
+            fi
+            cd $GITHUB_WORKSPACE/device_kernel
+            KCFG=arch/arm64/configs/vendor/xiaomi/beryllium.config
+            if [ -f "$VDIR/config" ]; then
+              cat "$VDIR/config" >> "$KCFG"
+              echo "[+] Merged variants/$P/config"
+            fi
+            if [ -x "$VDIR/setup.sh" ]; then
+              bash "$VDIR/setup.sh"
+              echo "[+] Ran variants/$P/setup.sh"
+            fi
+            echo "[+] Applied variant profile: $P"
+          fi
       - name: Built-in perf defaults
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
