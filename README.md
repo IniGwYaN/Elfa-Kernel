@@ -19,8 +19,6 @@ Run the `build-kernel.yml` workflow (Actions → Run workflow). Variant: `dynami
 
 ## Related Projects
 
-- [BakaSU](https://github.com/Baka-SU/BakaSU)
-- [SUSFS](https://gitlab.com/simonpunk/susfs4ksu)
 - [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard)
 - [LineageOS](https://lineageos.org)
 

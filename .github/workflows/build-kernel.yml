@@ -102,19 +102,15 @@ env:
 
   GCC_32_BRANCH : "android-4.9"
 
-  DEFCONFIG_SOURCE: ""
 
   DEFCONFIG_NAME : "vendor/xiaomi/mi845_defconfig"
 
-  DEFCONFIG_ORIGIN_IMAGE: ""
 
-  DEFCONFIG_FROM_BOOT: false
 
   AK3_SOURCE : "https://github.com/osm0sis/AnyKernel3.git"
 
   AK3_BRANCH : "master"
 
-  BOOT_SOURCE : ""
 
   NEED_DTBO : false
 
@@ -134,21 +130,13 @@ env:
 
   PATCHES_BRANCH: ""
 
-  REKERNEL_ENABLE: "false"
 
-  DROIDSPACES_ENABLE: "false"
 
-  NOMOUNT_ENABLE: "false"
 
-  HOOK_METHOD: "syscall"
 
-  KPM_ENABLE: "false"
 
-  KPM_INLINE: "false"
 
-  KPM_KPATCH_NEXT: "false"
 
-  KPM_PATCH_SOURCE: ""
 
   BASEBAND_GUARD_ENABLE: "true"
 

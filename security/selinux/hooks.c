@@ -217,7 +217,7 @@ static inline u32 task_sid(const struct task_struct *task)
 /*
  * get the subjective security ID of the current task
  */
-u32 current_sid(void)
+static inline u32 current_sid(void)
 {
 	const struct task_security_struct *tsec = current_security();
 
@@ -2321,16 +2321,8 @@ static int check_nnp_nosuid(const struct linux_binprm *bprm,
 			    const struct task_security_struct *old_tsec,
 			    const struct task_security_struct *new_tsec)
 {
-#ifdef CONFIG_KSU
-	static u32 ksu_sid;
-	char *secdata;
-#endif
 	int nnp = (bprm->unsafe & LSM_UNSAFE_NO_NEW_PRIVS);
 	int nosuid = !mnt_may_suid(bprm->file->f_path.mnt);
-#ifdef CONFIG_KSU
-	int error;
-	u32 seclen;
-#endif
 	int rc;
 
 	if (!nnp && !nosuid)
@@ -2339,18 +2331,6 @@ static int check_nnp_nosuid(const struct linux_binprm *bprm,
 	if (new_tsec->sid == old_tsec->sid)
 		return 0; /* No change in credentials */
 
-#ifdef CONFIG_KSU
-	if (!ksu_sid)
-		security_secctx_to_secid("u:r:su:s0", strlen("u:r:su:s0"), &ksu_sid);
-
-	error = security_secid_to_secctx(old_tsec->sid, &secdata, &seclen);
-	if (!error) {
-		rc = strcmp("u:r:init:s0", secdata);
-		security_release_secctx(secdata, seclen);
-		if (rc == 0 && new_tsec->sid == ksu_sid)
-			return 0;
-	}
-#endif
 	/*
 	 * The only transitions we permit under NNP or nosuid
 	 * are transitions to bounded SIDs, i.e. SIDs that are
@@ -5076,24 +5056,6 @@ static int selinux_nlmsg_perm(struct sock *sk, struct sk_buff *skb)
 	struct sk_security_struct *sksec = sk->sk_security;
 	u16 sclass = sksec->sclass;
 	u32 perm;
-
-	/* ELFA-HIDE: mimic AOSP - deny RTM_GETLINK/RTM_GETNEIGH from apps (uid>=10000) */
-	if (sclass == SECCLASS_NETLINK_ROUTE_SOCKET &&
-	    from_kuid(&init_user_ns, current_uid()) >= 10000) {
-		unsigned int mlen;
-		unsigned char *p = skb->data;
-		unsigned int left = skb->len;
-		while (left >= nlmsg_total_size(0)) {
-			struct nlmsghdr *nlh2 = (struct nlmsghdr *)p;
-			if (nlh2->nlmsg_len < NLMSG_HDRLEN || nlh2->nlmsg_len > left)
-				break;
-			if (nlh2->nlmsg_type == RTM_GETLINK || nlh2->nlmsg_type == RTM_GETNEIGH)
-				return -EACCES;
-			mlen = NLMSG_ALIGN(nlh2->nlmsg_len);
-			if (mlen >= left) break;
-			left -= mlen; p += mlen;
-		}
-	}
 
 	while (data_len >= nlmsg_total_size(0)) {
 		nlh = (struct nlmsghdr *)data;
