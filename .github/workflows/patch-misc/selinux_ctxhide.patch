@@ -1,5 +1,4 @@
 diff --git a/security/selinux/selinuxfs.c b/security/selinux/selinuxfs.c
-index 0000000..0000000 100644
 --- a/security/selinux/selinuxfs.c	2026-12-09 22:46:46.701635700 +0700
 +++ b/security/selinux/selinuxfs.c	2026-12-09 22:46:46.704634000 +0700
 @@ -553,6 +553,51 @@
