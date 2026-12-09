@@ -124,44 +124,6 @@ runs:
                 KERNELSU_ORIGIN_BRANCH="main"
                 KERNELSU_BRANCH="main"
 
-            elif [[ "${{ env.KERNELSU_AUTO_FORK }}" == "sukisu" ]]; then
-                KERNELSU_AUTHOR="SukiSU-Ultra"
-                KERNELSU_NAME="SukiSU-Ultra"
-                KERNELSU_ORIGIN_BRANCH="main"
-                KERNELSU_BRANCH="builtin"
-
-            elif [[ "${{ env.KERNELSU_AUTO_FORK }}" == "next" ]]; then
-                KERNELSU_AUTHOR="KernelSU-Next"
-                KERNELSU_NAME="KernelSU-Next"
-                KERNELSU_ORIGIN_BRANCH="legacy"
-                KERNELSU_BRANCH="legacy"
-
-            elif [[ "${{ env.KERNELSU_AUTO_FORK }}" == "bakasu" ]]; then
-                KERNELSU_AUTHOR="Baka-SU"
-                KERNELSU_NAME="BakaSU"
-                KERNELSU_ORIGIN_BRANCH="main"
-                if [[ "${{ env.SUSFS_ENABLE }}" == "true" ]]; then
-                    KERNELSU_BRANCH="main"
-                else
-                    KERNELSU_BRANCH="main"
-                fi
-
-            else
-                echo "[-] Please input vaild fork name!"
-                false
-
-            fi
-
-            if [[ "${{ env.KERNELSU_AUTO_FORK }}" == "next" ]]; then
-                KERNELSU_FOLDER="KernelSU-Next"
-                echo "KERNELSU_NAME=$KERNELSU_FOLDER" >> $GITHUB_ENV
-
-            else
-                KERNELSU_FOLDER="KernelSU"
-                echo "KERNELSU_NAME=$KERNELSU_FOLDER" >> $GITHUB_ENV
-
-            fi
-
             if [[ "${{ env.KERNELSU_METHOD }}" == "shell" ]]; then
                 curl -sSL "https://raw.githubusercontent.com/${KERNELSU_AUTHOR}/${KERNELSU_NAME}/refs/heads/${KERNELSU_ORIGIN_BRANCH}/kernel/setup.sh" | bash -s "$KERNELSU_BRANCH"
 
@@ -206,7 +168,6 @@ runs:
 
             fi
           }
-
 
           # Core
           if [ -d drivers/kernelsu ]; then
