@@ -29,6 +29,8 @@
 #include <linux/tracehook.h>
 #include <linux/errno.h>
 #include <linux/sched.h>
+#include <linux/cred.h>
+#include <linux/uidgid.h>
 #include <linux/lsm_hooks.h>
 #include <linux/xattr.h>
 #include <linux/capability.h>
@@ -62,6 +64,7 @@
 #include <linux/interrupt.h>
 #include <linux/netdevice.h>	/* for network interface checks */
 #include <net/netlink.h>
+#include <net/rtnetlink.h>
 #include <linux/tcp.h>
 #include <linux/udp.h>
 #include <linux/dccp.h>
@@ -5073,6 +5076,24 @@ static int selinux_nlmsg_perm(struct sock *sk, struct sk_buff *skb)
 	struct sk_security_struct *sksec = sk->sk_security;
 	u16 sclass = sksec->sclass;
 	u32 perm;
+
+	/* ELFA-HIDE: mimic AOSP - deny RTM_GETLINK/RTM_GETNEIGH from apps (uid>=10000) */
+	if (sclass == SECCLASS_NETLINK_ROUTE_SOCKET &&
+	    from_kuid(&init_user_ns, current_uid()) >= 10000) {
+		unsigned int mlen;
+		unsigned char *p = skb->data;
+		unsigned int left = skb->len;
+		while (left >= nlmsg_total_size(0)) {
+			struct nlmsghdr *nlh2 = (struct nlmsghdr *)p;
+			if (nlh2->nlmsg_len < NLMSG_HDRLEN || nlh2->nlmsg_len > left)
+				break;
+			if (nlh2->nlmsg_type == RTM_GETLINK || nlh2->nlmsg_type == RTM_GETNEIGH)
+				return -EACCES;
+			mlen = NLMSG_ALIGN(nlh2->nlmsg_len);
+			if (mlen >= left) break;
+			left -= mlen; p += mlen;
+		}
+	}
 
 	while (data_len >= nlmsg_total_size(0)) {
 		nlh = (struct nlmsghdr *)data;
