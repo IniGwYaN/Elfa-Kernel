@@ -4072,11 +4072,6 @@ static int rtnetlink_rcv_msg(struct sk_buff *skb, struct nlmsghdr *nlh)
 	family = ((struct rtgenmsg *)nlmsg_data(nlh))->rtgen_family;
 	kind = type&3;
 
-	/* Deny link/neigh queries to unprivileged callers (permission loophole). */
-	if ((type == RTM_GETLINK - RTM_BASE || type == RTM_GETNEIGH - RTM_BASE) &&
-	    !netlink_net_capable(skb, CAP_NET_ADMIN))
-		return -EPERM;
-
 	if (kind != 2 && !netlink_net_capable(skb, CAP_NET_ADMIN))
 		return -EPERM;
 
