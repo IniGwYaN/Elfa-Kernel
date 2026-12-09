@@ -562,48 +562,6 @@ jobs:
 
           esac
 
-      - name: Apply BakaSU full SELinux hide patch (adbroot/adbd deny + spoof)
-
-        shell: bash
-
-        run: |
-
-          cd $GITHUB_WORKSPACE/device_kernel/BakaSU
-
-          echo '[+] Applying full selinux_hide patch (adbroot/adbd deny + spoof)...'
-
-          patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-susfs/ksu_rangga_hide.patch
-
-          echo '[+] Applied full selinux_hide patch'
-
-      - name: Apply netlink MAC hide patch (deny RTM_GETLINK/GETNEIGH for apps)
-
-        shell: bash
-
-        run: |
-
-          cd $GITHUB_WORKSPACE/device_kernel
-
-          echo '[+] Applying netlink MAC hide patch...'
-
-          patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-misc/netlink_mac_hide.patch
-
-          echo '[+] Applied netlink MAC hide patch'
-
-      - name: Apply AVC deny patch (keep LSPosed/ksu edges stock-denied)
-        shell: bash
-        run: |
-          cd $GITHUB_WORKSPACE/device_kernel
-          echo '[+] Applying AVC deny patch...'
-          patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-misc/avc_deny.patch
-          echo '[+] Applied AVC deny patch'
-      - name: Apply SELinux ctx-hide patch (ksu/lsposed type spoof)
-        shell: bash
-        run: |
-          cd $GITHUB_WORKSPACE/device_kernel
-          echo '[+] Applying SELinux ctx-hide patch...'
-          patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-misc/selinux_ctxhide.patch
-          echo '[+] Applied SELinux ctx-hide patch'
       - name: DEBUG disable printk ratelimit (capture suppressed init logs)
 
         run: |
