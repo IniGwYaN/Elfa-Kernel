@@ -590,7 +590,7 @@ jobs:
 
           echo '[+] Applied netlink MAC hide patch'
 
-      - name:       - name: Apply AVC deny patch (sepolicy oracle hide)
+      - name: Apply AVC deny patch (sepolicy oracle hide)
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
@@ -653,4 +653,4 @@ jobs:
 
         if: env.MODE == 'full'
 
-        uses: ./.github/workflows/upload-file      - name: s
+        uses: ./.github/workflows/upload-files
