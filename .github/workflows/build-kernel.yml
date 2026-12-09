@@ -143,7 +143,9 @@ jobs:
     steps:
       - name: Install git (pre-checkout)
         run: |
-          printf 'nameserver 8.8.8.8\nnameserver 8.8.4.4\n' > /etc/resolv.conf || true
+          printf 'nameserver 8.8.8.8
+nameserver 8.8.4.4
+' > /etc/resolv.conf || true
           for i in 1 2 3; do
             apt-get update -o Acquire::Retries=5 && break || { echo retry $i; sleep 8; }
           done
@@ -159,7 +161,9 @@ jobs:
       - name: Install sudo (DNS fix)
         run: |
           set -e
-          printf 'nameserver 8.8.8.8\nnameserver 8.8.4.4\n' > /etc/resolv.conf || true
+          printf 'nameserver 8.8.8.8
+nameserver 8.8.4.4
+' > /etc/resolv.conf || true
           for i in 1 2 3; do
             apt-get update -o Acquire::Retries=5 && break || { echo retry $i; sleep 8; }
           done
@@ -294,7 +298,21 @@ jobs:
           echo '[+] Applying netlink MAC hide patch...'
           patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-misc/netlink_mac_hide.patch
           echo '[+] Applied netlink MAC hide patch'
-      - name:       - name: Apply AVC deny patch (sepolicy oracle hide)\n\n        shell: bash\n\n        run: |\n\n          cd $GITHUB_WORKSPACE/device_kernel\n\n          echo '[+] Applying AVC deny patch...'\n\n          patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-misc/avc_deny.patch\n\n          echo '[+] Applied AVC deny patch'\n\nDEBUG disable printk ratelimit (capture suppressed init logs)
+      - name:       - name: Apply AVC deny patch (sepolicy oracle hide)
+
+        shell: bash
+
+        run: |
+
+          cd $GITHUB_WORKSPACE/device_kernel
+
+          echo '[+] Applying AVC deny patch...'
+
+          patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-misc/avc_deny.patch
+
+          echo '[+] Applied AVC deny patch'
+
+DEBUG disable printk ratelimit (capture suppressed init logs)
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
           sed -i 's/#define DEFAULT_RATELIMIT_BURST.*/#define DEFAULT_RATELIMIT_BURST\t\t100000/' include/linux/ratelimit.h
