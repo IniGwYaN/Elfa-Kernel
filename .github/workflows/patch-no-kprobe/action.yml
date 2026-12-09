@@ -8,30 +8,11 @@ runs:
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
 
-          # Detect SUSFS is used to enable the SUSFS inline hook
-          if [[ ${{ env.SUSFS_ENABLE }} == "true" ]] && ! grep -q "ksu_handle_execveat" fs/exec.c; then
-            # Core
-            cp /tmp/Patches/susfs_inline_hook_patches.sh ./
-            bash susfs_inline_hook_patches.sh ./
+          # syscall hook
+          cp /tmp/Patches/syscall_hook_patches.sh ./
+          bash syscall_hook_patches.sh ./
 
-            echo "[+] executed SUSFS inline hook successfully."
-
-          elif [[ ${{ env.SUSFS_ENABLE }} == "true" ]]; then
-            echo "[+] Hooks already present in-tree; skipping inline hook injection."
-
-          # Check syscall hook
-          elif [[ ${{ env.HOOK_METHOD }} == "syscall" ]]; then
-            # Core
-            cp /tmp/Patches/syscall_hook_patches.sh ./
-            bash syscall_hook_patches.sh ./
-
-            echo "[+] executed syscall hook successfully."
-
-          else
-            echo "[-] please input a vaild option!"
-            false
-
-          fi
+          echo "[+] executed syscall hook successfully."
 
           # Check for static state in partial functions
           KERNEL_VERSION=$(head -n 3 Makefile | grep -E 'VERSION|PATCHLEVEL' | awk '{print $3}' | paste -sd '.')
