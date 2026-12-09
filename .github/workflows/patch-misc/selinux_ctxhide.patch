@@ -8,7 +8,7 @@
  #include "audit.h"
  
  int selinux_android_netlink_route;
-@@ -1461,9 +1462,83 @@
+@@ -1461,9 +1462,82 @@
   * Returns -%EINVAL if the context is invalid, -%ENOMEM if insufficient
   * memory is available, or 0 on success.
   */
@@ -27,7 +27,7 @@
 +	return 0;
 +}
 +
-+static int elfa_caller_is_app(void)
++static int elfa_caller_is_probe(void)
 +{
 +	const struct task_security_struct *tsec;
 +	struct context *ctx;
@@ -46,8 +46,7 @@
 +	ctx = sidtab_search(&sidtab, sid);
 +	if (ctx) {
 +		const char *name = sym_name(&policydb, SYM_TYPES, ctx->type - 1);
-+		if (name && ((!memcmp(name, "untrusted_app", 13) && !name[13]) ||
-+			     (!memcmp(name, "app_zygote", 11) && !name[11]))) {
++		if (name && !memcmp(name, "app_zygote", 11) && !name[11]) {
 +			read_unlock(&policy_rwlock);
 +			return 1;
 +		}
@@ -63,7 +62,7 @@
 +
 +	if (!len || len >= ELFA_HIDE_MAXCTX)
 +		return 0;
-+	if (!elfa_caller_is_app())
++	if (!elfa_caller_is_probe())
 +		return 0;
 +
 +	memcpy(tmp, scon, len);
