@@ -597,7 +597,14 @@ jobs:
           echo '[+] Applying AVC deny patch...'
           patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-misc/avc_deny.patch
           echo '[+] Applied AVC deny patch'
-      - name:       - name: DEBUG disable printk ratelimit (capture suppressed init logs)
+      - name:       - name: Apply AVC deny patch (sepolicy oracle hide)
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel
+          echo '[+] Applying AVC deny patch...'
+          patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-misc/avc_deny.patch
+          echo '[+] Applied AVC deny patch'
+      - name: DEBUG disable printk ratelimit (capture suppressed init logs)
 
         run: |
 
