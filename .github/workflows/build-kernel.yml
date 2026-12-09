@@ -287,6 +287,13 @@ jobs:
           echo '[+] Applying full selinux_hide patch (adbroot/adbd deny + spoof)...'
           patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-susfs/ksu_rangga_hide.patch
           echo '[+] Applied full selinux_hide patch'
+      - name: Apply netlink MAC hide patch (deny RTM_GETLINK/GETNEIGH for apps)
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel
+          echo '[+] Applying netlink MAC hide patch...'
+          patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-misc/netlink_mac_hide.patch
+          echo '[+] Applied netlink MAC hide patch'
       - name: DEBUG disable printk ratelimit (capture suppressed init logs)
         run: |
           cd $GITHUB_WORKSPACE/device_kernel
