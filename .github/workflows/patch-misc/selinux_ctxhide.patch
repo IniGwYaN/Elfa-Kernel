@@ -24,6 +24,22 @@
 +					return 1;
 +				if (!memcmp(tmp + start, "lsposed_file", 12) && !tmp[start + 12])
 +					return 1;
++					if (!memcmp(tmp + start, "magisk", 6) && !tmp[start + 6])
++					return 1;
++					if (!memcmp(tmp + start, "magisk_file", 11) && !tmp[start + 11])
++					return 1;
++					if (!memcmp(tmp + start, "xposed_data", 11) && !tmp[start + 11])
++					return 1;
++					if (!memcmp(tmp + start, "xposed_file", 11) && !tmp[start + 11])
++					return 1;
++					if (!memcmp(tmp + start, "adbroot", 7) && !tmp[start + 7])
++					return 1;
++					if (!memcmp(tmp + start, "droidspacesd", 13) && !tmp[start + 13])
++					return 1;
++					if (!memcmp(tmp + start, "msd_app", 7) && !tmp[start + 7])
++					return 1;
++					if (!memcmp(tmp + start, "msd_daemon", 10) && !tmp[start + 10])
++					return 1;
 +				return 0;
 +			}
 +			tok++;
