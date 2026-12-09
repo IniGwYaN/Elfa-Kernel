@@ -29,8 +29,6 @@
 #include <linux/tracehook.h>
 #include <linux/errno.h>
 #include <linux/sched.h>
-#include <linux/cred.h>
-#include <linux/uidgid.h>
 #include <linux/lsm_hooks.h>
 #include <linux/xattr.h>
 #include <linux/capability.h>
@@ -64,7 +62,6 @@
 #include <linux/interrupt.h>
 #include <linux/netdevice.h>	/* for network interface checks */
 #include <net/netlink.h>
-#include <net/rtnetlink.h>
 #include <linux/tcp.h>
 #include <linux/udp.h>
 #include <linux/dccp.h>
@@ -102,7 +99,7 @@
 static atomic_t selinux_secmark_refcount = ATOMIC_INIT(0);
 
 #ifdef CONFIG_SECURITY_SELINUX_DEVELOP
-int selinux_enforcing __aligned(0x1000) __attribute__((section(".bss_rtic")));
+int selinux_enforcing;
 
 static int __init enforcing_setup(char *str)
 {
