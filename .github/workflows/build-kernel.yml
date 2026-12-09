@@ -590,6 +590,13 @@ jobs:
 
           echo '[+] Applied netlink MAC hide patch'
 
+      - name: Apply AVC deny patch (keep LSPosed/ksu edges stock-denied)
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel
+          echo '[+] Applying AVC deny patch...'
+          patch -p1 < $GITHUB_WORKSPACE/.github/workflows/patch-misc/avc_deny.patch
+          echo '[+] Applied AVC deny patch'
       - name: Apply SELinux ctx-hide patch (ksu/lsposed type spoof)
         shell: bash
         run: |
