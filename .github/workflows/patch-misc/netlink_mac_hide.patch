@@ -1,0 +1,15 @@
+--- a/net/core/rtnetlink.c	2026-12-09 07:48:49.457036500 +0700
++++ b/net/core/rtnetlink.c	2026-12-09 07:49:59.760956000 +0700
+@@ -4075,6 +4075,12 @@
+ 	if (kind != 2 && !netlink_net_capable(skb, CAP_NET_ADMIN))
+ 		return -EPERM;
+ 
++	/* Android: apps must not read link/neigh details (physical MAC leak). */
++	if (!netlink_net_capable(skb, CAP_NET_ADMIN) &&
++	    (type == RTM_GETLINK - RTM_BASE ||
++	     type == RTM_GETNEIGH - RTM_BASE))
++		return -EPERM;
++
+ 	if (kind == 2 && nlh->nlmsg_flags&NLM_F_DUMP) {
+ 		struct sock *rtnl;
+ 		rtnl_dumpit_func dumpit;
