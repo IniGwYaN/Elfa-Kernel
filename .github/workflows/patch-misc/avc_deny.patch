@@ -1,10 +1,9 @@
 --- a/security/selinux/ss/services.c	2026-12-09 10:18:37.516858600 +0700
 +++ b/security/selinux/ss/services.c	2026-12-09 10:19:09.756736000 +0700
-@@ -722,6 +722,29 @@
+@@ -722,4 +722,26 @@
  	 */
  	type_attribute_bounds_av(scontext, tcontext,
- 			 tclass, avd);
-+
+ 				 tclass, avd);
 +	/*
 +	 * ELFA-HIDE: deny policy-oracle edges queried by security
 +	 * scanners (e.g. Duck Detector checkSELinuxAccess). These
@@ -28,5 +27,3 @@
 +		}
 +	}
  }
- 
- static int security_validtrans_handle_fail(struct context *ocontext,
