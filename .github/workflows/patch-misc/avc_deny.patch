@@ -1,6 +1,6 @@
 --- a/security/selinux/ss/services.c	2026-12-09 10:18:37.516858600 +0700
 +++ b/security/selinux/ss/services.c	2026-12-09 10:19:09.756736000 +0700
-@@ -722,6 +722,33 @@
+@@ -722,6 +722,29 @@
  	 */
  	type_attribute_bounds_av(scontext, tcontext,
  				 tclass, avd);
@@ -20,10 +20,6 @@
 +			     !strcmp(tname, "lsposed_file")))
 +				avd->allowed &= ~string_to_av_perm(&policydb,
 +						tclass, "read");
-+			if (!strcmp(sname, "zygote") &&
-+			    !strcmp(tname, "adb_data_file"))
-+				avd->allowed &= ~string_to_av_perm(&policydb,
-+						tclass, "search");
 +			if (!strcmp(sname, "system_server") &&
 +			    !strcmp(tname, "system_server") &&
 +			    tclass == policydb.process_class)
