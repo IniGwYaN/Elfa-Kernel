@@ -110,15 +110,6 @@ env:
 
   DEFCONFIG_FROM_BOOT: false
 
-  KERNELSU_SOURCE : "https://github.com/tiann/KernelSU.git"
-
-  KERNELSU_BRANCH : "main"
-
-  KERNELSU_AUTO_GET : "false"
-
-  KERNELSU_AUTO_FORK : ""
-
-
   AK3_SOURCE : "https://github.com/osm0sis/AnyKernel3.git"
 
   AK3_BRANCH : "master"
@@ -139,12 +130,9 @@ env:
 
   PACK_KMODULES: "false"
 
-  KERNELSU_METHOD: "manual"
-
   PATCHES_SOURCE: ""
 
   PATCHES_BRANCH: ""
-
 
   REKERNEL_ENABLE: "false"
 
@@ -268,11 +256,6 @@ jobs:
 
           set +a
 
-          echo "KERNELSU_SOURCE=$KERNELSU_SOURCE" >> $GITHUB_ENV
-
-          echo "KERNELSU_BRANCH=$KERNELSU_BRANCH" >> $GITHUB_ENV
-
-
       - name: Compilation environment preparation
 
         uses: ./.github/workflows/build-env
@@ -280,10 +263,6 @@ jobs:
       - name: Get necessary tools
 
         uses: ./.github/workflows/build-ready
-
-      - name: Patch for no-kprobe
-
-        uses: ./.github/workflows/patch-no-kprobe
 
       - name: Extra Kernel Options (perf/adem/ram)
 
