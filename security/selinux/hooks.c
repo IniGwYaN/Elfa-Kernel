@@ -5927,7 +5927,7 @@ invalid:
 }
 
 #ifdef CONFIG_KSU
-extern int ksu_handle_selinux_setprocattr(struct task_struct *p, char *name, void *value, size_t size);
+
 #endif
 static int selinux_setprocattr(struct task_struct *p,
 			       char *name, void *value, size_t size)
@@ -5938,9 +5938,6 @@ static int selinux_setprocattr(struct task_struct *p,
 	int error;
 	char *str = value;
 
-#ifdef CONFIG_KSU
-	ksu_handle_selinux_setprocattr(p, name, value, size);
-#endif
 	if (current != p) {
 		/* SELinux only allows a process to change its own
 		   security attributes. */
