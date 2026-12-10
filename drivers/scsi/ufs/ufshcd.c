@@ -9944,7 +9944,7 @@ static ssize_t ufshcd_health_desc_show(struct device *dev,
 	ret = ufshcd_read_desc(hba, QUERY_DESC_IDN_HEALTH, 0, desc_buf,
 			       sizeof(desc_buf));
 	if (ret) {
-		dev_err(hba->dev, "%s: failed to read health descriptor, err %d\n"
+		dev_err(hba->dev, "%s: failed to read health descriptor, err %d\n",
 			__func__, ret);
 		return ret;
 	}
