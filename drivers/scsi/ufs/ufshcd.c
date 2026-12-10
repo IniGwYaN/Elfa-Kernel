@@ -9954,7 +9954,7 @@ static ssize_t ufshcd_health_desc_show(struct device *dev,
 			"avg_gb_erased: %u\n"
 			"avg_gb_written: %u\n"
 			"life_time_a: 0x%02x\n"
-			"life_time_b: 0x%02x\n"
+			"life_time_b: 0x%02x\n",
 			desc_buf[HEALTH_DESC_PARAM_PRE_EOL_INFO],
 			ufshcd_health_be32(&desc_buf[HEALTH_DESC_PARAM_AVG_GB_ERASED]),
 			ufshcd_health_be32(&desc_buf[HEALTH_DESC_PARAM_AVG_GB_WRITTEN]),
