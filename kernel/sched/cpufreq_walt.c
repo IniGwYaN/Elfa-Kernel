@@ -517,11 +517,7 @@ static inline unsigned long walt_map_util_freq(unsigned long util,
 	unsigned int shift = wg_policy->tunables->target_load_shift;
 
 	if (util >= wg_policy->tunables->target_load_thresh &&
-#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 19, 0)
-	    cpu_util_rt(cpu) < (cap >> 2))
-#else
-	    cpu_util_rt(cpu_rq(cpu)) < (cap >> 2))
-#endif
+	    !cpu_rq(cpu)->rt.rt_nr_running)
 		return max(
 			(fmax + (fmax >> shift)) * util,
 			(fmax + (fmax >> 2)) * wg_policy->tunables->target_load_thresh
@@ -741,21 +737,12 @@ static unsigned long waltgov_get_util(struct waltgov_cpu *wg_cpu)
 	wg_cpu->max = max;
 	wg_cpu->bw_dl = cpu_bw_dl(rq);
 #ifdef CONFIG_SCHED_TUNE
-	util = cpu_util_cfs(rq);
+	util = min(rq->cfs.avg.util_avg, max);
 #else
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 4, 0)
-	util = cpu_util_freq(wg_cpu->cpu, NULL) - cpu_util_rt(rq);
-#else
-	util = cpu_util_freq_walt(wg_cpu->cpu, &wg_cpu->walt_load);
-#endif
+	util = cpu_util_freq(wg_cpu->cpu, &wg_cpu->walt_load);
 #endif
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
-	return walt_cpu_util(wg_cpu->cpu, util, max,
-				  FREQUENCY_UTIL, NULL);
-#else
-	return uclamp_rq_util_with(rq, util, NULL);
-#endif
+	return min(max, util);
 }
 #endif
 
@@ -1112,13 +1099,6 @@ static void waltgov_update_freq(struct update_util_data *hook, u64 time,
 trace_sugov_util_update(wg_cpu->cpu, wg_cpu->util, wg_policy->avg_cap,
 			wg_cpu->max, wg_cpu->walt_load.nl,
 			wg_cpu->walt_load.pl, flags);
-				wg_cpu->max, wg_cpu->walt_load.nl,
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0)
-				wg_cpu->walt_load.pl, flags);
-#else
-				wg_cpu->walt_load.pl,
-				wg_cpu->walt_load.rtgb_active, flags);
-#endif
 
 	if (waltgov_should_update_freq(wg_policy, time) &&
 #if LINUX_VERSION_CODE > KERNEL_VERSION(5, 10, 0)
@@ -1418,13 +1398,9 @@ static ssize_t target_loads_show(struct gov_attr_set *attr_set, char *buf)
 	for (i = 0; i < tunables->ntarget_loads; i++) {
 		list_for_each_entry(wg_policy, &attr_set->policy_list, tunables_hook) {
 			if (i & 0x1)
-				tmp = map_util_freq(tunables->target_loads[i],
-							wg_policy->policy->cpuinfo.max_freq,
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0)
-							wg_policy->max);
-#else
-							wg_policy->max,wg_policy->tunables->exp_util);
-#endif
+				tmp = (wg_policy->policy->cpuinfo.max_freq +
+					 (wg_policy->policy->cpuinfo.max_freq >> 2)) *
+					tunables->target_loads[i] / wg_policy->max;
 			else
 				tmp = tunables->target_loads[i];
 		}
@@ -1963,7 +1939,6 @@ struct cpufreq_governor *cpufreq_default_governor(void)
 }
 #endif
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0)
 static int __init waltgov_register(void)
 {
 	return cpufreq_register_governor(&walt_gov);
