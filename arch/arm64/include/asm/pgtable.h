@@ -47,8 +47,8 @@
 #define p4d_addr_end(addr, end)	(end)
 #define p4d_leaf(x)		(0)
 
-#define pud_leaf(pud)		(0)
-#define pmd_leaf(pmd)		(0)
+#define pud_leaf(pud)		pud_sect(pud)
+#define pmd_leaf(pmd)		pmd_sect(pmd)
 #define set_p4d(p4dp, p4d)	set_pgd((pgd_t *)(p4dp), __pgd(p4d_val(p4d)))
 
 
