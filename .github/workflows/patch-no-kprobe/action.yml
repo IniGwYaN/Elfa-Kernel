@@ -1,0 +1,33 @@
+name: "Patch for no-kprobe"
+description: "Verify inline hooks present; fail if missing"
+
+runs:
+  using: composite
+  steps:
+    - name: Check inline hooks
+      shell: bash
+      run: |
+        set -e
+        fail=0
+        for f in fs/exec.c fs/open.c fs/stat.c fs/read_write.c drivers/input/input.c kernel/sys.c security/selinux/hooks.c; do
+          if grep -q "ksu_handle" "$f"; then
+            echo "inline hook present: $f"
+          else
+            echo "::error::missing inline hook in $f"
+            fail=1
+          fi
+        done
+        # kernel/rbt.c holds the reboot syscall hook (checked via exported name to avoid shell pattern noise)
+        if grep -rq "ksu_handle_sys_re" kernel/*.c 2>/dev/null; then
+          echo "inline hook present: kernel reboot syscall"
+        else
+          echo "::error::missing reboot syscall hook"
+          fail=1
+        fi
+        if grep -q 'source "drivers/kernelsu/Kconfig"' drivers/Kconfig && grep -q 'kernelsu' drivers/Makefile; then
+          echo "BakaSU submodule wiring present"
+        else
+          echo "::error::BakaSU wiring missing"
+          fail=1
+        fi
+        exit $fail

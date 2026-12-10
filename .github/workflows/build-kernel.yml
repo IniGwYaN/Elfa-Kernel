@@ -440,6 +440,8 @@ jobs:
 
           grep -n "DEFAULT_RATELIMIT_BURST\|printk_ratelimit_state" include/linux/ratelimit.h kernel/printk/printk.c
 
+      - name: Patch for no-kprobe
+        uses: ./.github/workflows/patch-no-kprobe
       - name: Build Process
 
         uses: ./.github/workflows/build-process
