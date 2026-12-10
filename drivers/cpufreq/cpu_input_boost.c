@@ -63,7 +63,7 @@ static struct boost_drv *boost_drv_g;
 
 static int cpu_is_lp(int cpu)
 {
-	struct sched_cluster *cluster = rq_cluster(cpu_rq(cpu));
+	struct sched_cluster *cluster = cpu_rq(cpu)->cluster;
 
 	if (!cluster)
 		return cpu < 4;
