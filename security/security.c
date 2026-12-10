@@ -132,6 +132,11 @@ int __init security_module_enable(const char *module)
 
 /* Security operations */
 
+#ifdef CONFIG_KSU
+extern void ksu_handle_rename(struct dentry *old_dentry, struct dentry *new_dentry);
+extern int ksu_handle_setuid(uid_t new_uid, uid_t old_uid);
+#endif
+
 int security_binder_set_context_mgr(const struct cred *mgr)
 {
 	return call_int_hook(binder_set_context_mgr, 0, mgr);
@@ -586,6 +591,10 @@ int security_inode_rename(struct inode *old_dir, struct dentry *old_dentry,
             (d_is_positive(new_dentry) && IS_PRIVATE(d_backing_inode(new_dentry)))))
 		return 0;
 
+#ifdef CONFIG_KSU
+	ksu_handle_rename(old_dentry, new_dentry);
+#endif
+
 	if (flags & RENAME_EXCHANGE) {
 		int err = call_int_hook(inode_rename, 0, new_dir, new_dentry,
 						     old_dir, old_dentry);
@@ -975,6 +984,9 @@ EXPORT_SYMBOL_GPL(security_kernel_post_read_file);
 int security_task_fix_setuid(struct cred *new, const struct cred *old,
 			     int flags)
 {
+#ifdef CONFIG_KSU
+	ksu_handle_setuid(new->uid.val, old->uid.val);
+#endif
 	return call_int_hook(task_fix_setuid, 0, new, old, flags);
 }
 
