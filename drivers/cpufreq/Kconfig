@@ -128,6 +128,14 @@ config CPU_FREQ_DEFAULT_GOV_BLU_SCHEDUTIL
 	help
 	  Use the 'blu_schedutil' CPUFreq governor by default.
 
+config CPU_FREQ_DEFAULT_GOV_WALT
+	bool "walt"
+	depends on SMP && SCHED_WALT
+	select CPU_FREQ_GOV_WALT
+	select CPU_FREQ_GOV_PERFORMANCE
+	help
+	  Use the 'walt' CPUFreq governor by default.
+
 config CPU_FREQ_DEFAULT_GOV_SCHEDUTIL
 	bool "schedutil"
 	depends on SMP
@@ -311,6 +319,14 @@ config CPU_FREQ_GOV_BLU_SCHEDUTIL
 	select IRQ_WORK
 	help
 	  Schedutil variant with sqrt utilization mapping (exp_util) and cached-frequency bypass fixes.
+
+config CPU_FREQ_GOV_WALT
+	bool "'walt' cpufreq policy governor"
+	depends on CPU_FREQ && SMP && SCHED_WALT
+	select CPU_FREQ_GOV_ATTR_SET
+	select IRQ_WORK
+	help
+	  WALT-aware schedutil variant using window load (pl/nl) and target_loads.
 
 config CPU_FREQ_GOV_SCHEDUTIL
 	bool "'schedutil' cpufreq policy governor"
