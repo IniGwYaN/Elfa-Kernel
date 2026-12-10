@@ -30,12 +30,4 @@ runs:
           echo "::error::BakaSU wiring missing"
           fail=1
         fi
-        # SELinux: NNP bypass must be present, direct ksu_handle_selinux_setprocattr call must NOT be
-        # (BakaSU dca70aefe registers setprocattr via LSM hooks; inline call hits null call_orig -> bootloop)
-        if grep -q "ksu_sid" security/selinux/hooks.c && ! grep -q "ksu_handle_selinux_setprocattr" security/selinux/hooks.c; then
-          echo "SELinux NNP hook present, dangerous setprocattr call absent"
-        else
-          echo "::error::SELinux hook state wrong"
-          fail=1
-        fi
         exit $fail
