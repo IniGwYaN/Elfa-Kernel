@@ -3549,6 +3549,7 @@
 		};
 
 		gpu-virt-max-step {
+			disable-thermal-zone;
 			polling-delay-passive = <10>;
 			polling-delay = <100>;
 			thermal-governor = "step_wise";
@@ -3570,6 +3571,7 @@
 		};
 
 		silv-virt-max-step {
+			disable-thermal-zone;
 			polling-delay-passive = <0>;
 			polling-delay = <0>;
 			thermal-governor = "step_wise";
@@ -3584,6 +3586,7 @@
 		};
 
 		gold-virt-max-step {
+			disable-thermal-zone;
 			polling-delay-passive = <0>;
 			polling-delay = <0>;
 			thermal-governor = "step_wise";
@@ -3598,6 +3601,7 @@
 		};
 
 		pop-mem-step {
+			disable-thermal-zone;
 			polling-delay-passive = <10>;
 			polling-delay = <0>;
 			thermal-sensors = <&tsens1 2>;
@@ -3639,6 +3643,7 @@
 		};
 
 		cpu0-silver-step {
+			disable-thermal-zone;
 			polling-delay-passive = <100>;
 			polling-delay = <0>;
 			thermal-sensors = <&tsens0 1>;
@@ -3662,6 +3667,7 @@
 		};
 
 		cpu1-silver-step {
+			disable-thermal-zone;
 			polling-delay-passive = <100>;
 			polling-delay = <0>;
 			thermal-sensors = <&tsens0 2>;
@@ -3685,6 +3691,7 @@
 		};
 
 		cpu2-silver-step {
+			disable-thermal-zone;
 			polling-delay-passive = <100>;
 			polling-delay = <0>;
 			thermal-sensors = <&tsens0 3>;
@@ -3708,6 +3715,7 @@
 		};
 
 		cpu3-silver-step {
+			disable-thermal-zone;
 			polling-delay-passive = <100>;
 			polling-delay = <0>;
 			thermal-sensors = <&tsens0 4>;
@@ -3731,6 +3739,7 @@
 		};
 
 		cpu0-gold-step {
+			disable-thermal-zone;
 			polling-delay-passive = <100>;
 			polling-delay = <0>;
 			thermal-sensors = <&tsens0 7>;
@@ -3754,6 +3763,7 @@
 		};
 
 		cpu1-gold-step {
+			disable-thermal-zone;
 			polling-delay-passive = <100>;
 			polling-delay = <0>;
 			thermal-sensors = <&tsens0 8>;
@@ -3777,6 +3787,7 @@
 		};
 
 		cpu2-gold-step {
+			disable-thermal-zone;
 			polling-delay-passive = <100>;
 			polling-delay = <0>;
 			thermal-sensors = <&tsens0 9>;
@@ -3800,6 +3811,7 @@
 		};
 
 		cpu3-gold-step {
+			disable-thermal-zone;
 			polling-delay-passive = <100>;
 			polling-delay = <0>;
 			thermal-sensors = <&tsens0 10>;
