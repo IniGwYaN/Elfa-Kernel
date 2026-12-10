@@ -78,8 +78,6 @@ int vfs_getattr_nosec(struct path *path, struct kstat *stat)
 	u32 sus_result_mask = 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
 
-	memset(stat, 0, sizeof(*stat));
-	stat->result_mask |= STATX_BASIC_STATS;
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
 	if (susfs_is_current_app_uid()) {
 		bool is_fuse = false;
