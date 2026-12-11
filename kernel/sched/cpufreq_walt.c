@@ -1744,6 +1744,13 @@ static int waltgov_init(struct cpufreq_policy *policy)
 
 	gov_attr_set_init(&tunables->attr_set, &wg_policy->tunables_hook);
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
+	tunables->up_rate_limit_us = 500;
+	tunables->down_rate_limit_us = 20000;
+	tunables->pl = true;
+	tunables->exp_util = false;
+	tunables->adaptive_low_freq = 0;
+	tunables->adaptive_high_freq = 0;
+	tunables->hispeed_freq = 0;
 	spin_lock_init(&tunables->target_loads_lock);
 	tunables->target_loads = default_target_loads;
 	tunables->ntarget_loads = ARRAY_SIZE(default_target_loads);
