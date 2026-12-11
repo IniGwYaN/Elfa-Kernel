@@ -262,10 +262,6 @@ jobs:
 
           add() { grep -qxF "$1" "$KCFG" || echo "$1" >> "$KCFG"; }
 
-          add 'CONFIG_MSM_PERFORMANCE=y'
-
-          add 'CONFIG_CPU_BOOST=y'
-
           add 'CONFIG_IOSCHED_DEADLINE=n'
 
           add 'CONFIG_IOSCHED_ANXIETY=y'
