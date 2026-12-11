@@ -21,6 +21,8 @@
 #include <linux/pmic-voter.h>
 #include "step-chg-jeita.h"
 
+extern bool thermal_dummy_blocked(void);
+
 #define MAX_STEP_CHG_ENTRIES	5
 #define STEP_CHG_VOTER		"STEP_CHG_VOTER"
 #define JEITA_VOTER		"JEITA_VOTER"
@@ -666,7 +668,10 @@ static int handle_jeita(struct step_chg_info *chip)
 		/* changing FCC is a must */
 		return -EINVAL;
 
-	vote(chip->fcc_votable, JEITA_VOTER, fcc_ua ? true : false, fcc_ua);
+	if (thermal_dummy_blocked())
+		vote(chip->fcc_votable, JEITA_VOTER, false, 0);
+	else
+		vote(chip->fcc_votable, JEITA_VOTER, fcc_ua ? true : false, fcc_ua);
 
 	rc = get_val(chip->jeita_fv_config->fv_cfg,
 			chip->jeita_fv_config->hysteresis,
