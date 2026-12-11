@@ -708,8 +708,7 @@ static ssize_t exp_util_show(struct gov_attr_set *attr_set,
 {
 	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
 
-	return sprintf(buf, "%u
-", tunables->exp_util);
+	return sprintf(buf, "%u\n", tunables->exp_util);
 }
 
 static ssize_t exp_util_store(struct gov_attr_set *attr_set,
