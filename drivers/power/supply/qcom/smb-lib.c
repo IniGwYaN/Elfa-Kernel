@@ -114,6 +114,11 @@ unlock:
 static int smblib_get_jeita_cc_delta(struct smb_charger *chg, int *cc_delta_ua)
 {
 	int rc, cc_minus_ua;
+
+	if (thermal_dummy_blocked()) {
+		*cc_delta_ua = 0;
+		return 0;
+	}
 	u8 stat;
 	union power_supply_propval batt_temp;
 
