@@ -710,7 +710,7 @@ static ssize_t exp_util_show(struct gov_attr_set *attr_set, char *buf)
 	return sprintf(buf, "%u\n", tunables->exp_util);
 }
 
-static ssize_t exp_util_store(struct gov_attr_set *attr_set, char *buf,
+static ssize_t exp_util_store(struct gov_attr_set *attr_set, const char *buf,
 				   size_t count)
 {
 	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
