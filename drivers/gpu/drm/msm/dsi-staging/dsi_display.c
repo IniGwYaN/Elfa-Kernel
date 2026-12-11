@@ -167,7 +167,6 @@ int dsi_display_set_backlight(void *display, u32 bl_lvl)
 	panel = dsi_display->panel;
 	drm_dev = dsi_display->drm_dev;
 
-	mutex_lock(&panel->panel_lock);
 	if (!dsi_panel_initialized(panel)) {
 		rc = -EINVAL;
 		goto error;
@@ -206,7 +205,6 @@ int dsi_display_set_backlight(void *display, u32 bl_lvl)
 	}
 
 error:
-	mutex_unlock(&panel->panel_lock);
 	return rc;
 }
 
