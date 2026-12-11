@@ -1,0 +1,21 @@
+name: LTO test build
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        type: choice
+        description: Varian fstab yang diuji
+        options: [dynamic, nse, default]
+        default: dynamic
+
+permissions:
+  contents: read
+
+jobs:
+  lto-build:
+    uses: ./.github/workflows/build-kernel-lto.yml
+    with:
+      variant: ${{ inputs.variant }}
+      mode: full
+    secrets: inherit
