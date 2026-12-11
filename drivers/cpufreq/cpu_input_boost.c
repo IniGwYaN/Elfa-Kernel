@@ -22,10 +22,12 @@
 #include <linux/slab.h>
 #include <linux/version.h>
 #include "../../kernel/sched/sched.h"
+#include <linux/sched.h>
 
 static unsigned int input_boost_freq_lp = CONFIG_INPUT_BOOST_FREQ_LP;
 static unsigned int input_boost_freq_hp = CONFIG_INPUT_BOOST_FREQ_PERF;
 static unsigned short input_boost_duration = CONFIG_INPUT_BOOST_DURATION_MS;
+static unsigned short dynamic_stune_boost_duration = CONFIG_INPUT_BOOST_DURATION_MS;
 static unsigned int remove_input_boost_freq_lp = CONFIG_REMOVE_INPUT_BOOST_FREQ_LP;
 static unsigned int remove_input_boost_freq_perf = CONFIG_REMOVE_INPUT_BOOST_FREQ_PERF;
 static unsigned int previous_remove_input_boost_freq_lp = CONFIG_REMOVE_INPUT_BOOST_FREQ_LP;
@@ -48,9 +50,16 @@ module_param(remove_input_boost_freq_perf, uint, 0644);
 #define INPUT_BOOST		BIT(1)
 #define MAX_BOOST		BIT(2)
 
+#ifdef CONFIG_DYNAMIC_STUNE_BOOST
+static bool stune_boost_active;
+static int boost_slot;
+static unsigned short dynamic_stune_boost;
+#endif
+
 struct boost_drv {
 	struct workqueue_struct *wq;
 	struct delayed_work input_unboost;
+	struct delayed_work dynamic_stune_unboost;
 	struct delayed_work max_unboost;
 	struct notifier_block cpu_notif;
 	struct notifier_block msm_drm_notif;
@@ -61,6 +70,8 @@ struct boost_drv {
 
 static struct boost_drv *boost_drv_g;
 
+static bool cpu_is_perf(int cpu);
+
 static int cpu_is_lp(int cpu)
 {
 	struct sched_cluster *cluster = cpu_rq(cpu)->cluster;
@@ -69,6 +80,11 @@ static int cpu_is_lp(int cpu)
 		return cpu < 4;
 
 	return cluster_first_cpu(cluster) < 4;
+}
+
+static bool cpu_is_perf(int cpu)
+{
+	return !cpu_is_lp(cpu);
 }
 
 static u32 get_input_boost_freq(struct cpufreq_policy *policy)
@@ -191,6 +207,10 @@ void cpu_input_boost_kick_max(unsigned int duration_ms)
 	if (!b)
 		return;
 
+#ifdef CONFIG_DYNAMIC_STUNE_BOOST
+	if (!do_stune_boost("top-app", dynamic_stune_boost, &boost_slot))
+		stune_boost_active = true;
+#endif
 
 	__cpu_input_boost_kick_max(b, duration_ms);
 }
@@ -204,12 +224,28 @@ static void input_unboost_worker(struct work_struct *work)
 	wake_up(&b->boost_waitq);
 }
 
+#ifdef CONFIG_DYNAMIC_STUNE_BOOST
+static void dynamic_stune_unboost_worker(struct work_struct *work)
+{
+	if (stune_boost_active) {
+		reset_stune_boost("top-app", boost_slot);
+		stune_boost_active = false;
+	}
+}
+#endif
+
 
 static void max_unboost_worker(struct work_struct *work)
 {
 	struct boost_drv *b = container_of(to_delayed_work(work),
 					   typeof(*b), max_unboost);
 
+#ifdef CONFIG_DYNAMIC_STUNE_BOOST
+	if (stune_boost_active) {
+		reset_stune_boost("top-app", boost_slot);
+		stune_boost_active = false;
+	}
+#endif
 
 	clear_boost_bit(b, MAX_BOOST);
 	wake_up(&b->boost_waitq);
@@ -223,6 +259,10 @@ static int cpu_boost_thread(void *data)
 	struct boost_drv *b = data;
 	u32 old_state = 0;
 
+#ifdef CONFIG_DYNAMIC_STUNE_BOOST
+	if (!do_stune_boost("top-app", dynamic_stune_boost, &boost_slot))
+		stune_boost_active = true;
+#endif
 
 	sched_setscheduler_nocheck(current, SCHED_FIFO, &sched_max_rt_prio);
 
@@ -237,6 +277,10 @@ static int cpu_boost_thread(void *data)
 		update_online_cpu_policy();
 	}
 
+#ifdef CONFIG_DYNAMIC_STUNE_BOOST
+	queue_delayed_work(b->wq, &b->dynamic_stune_unboost,
+		msecs_to_jiffies(dynamic_stune_boost_duration));
+#endif
 
 	return 0;
 }
@@ -349,6 +393,12 @@ free_handle:
 
 static void cpu_input_boost_input_disconnect(struct input_handle *handle)
 {
+#ifdef CONFIG_DYNAMIC_STUNE_BOOST
+	if (stune_boost_active) {
+		reset_stune_boost("top-app", boost_slot);
+		stune_boost_active = false;
+	}
+#endif
 	input_close_device(handle);
 	input_unregister_handle(handle);
 	kfree(handle);
@@ -399,6 +449,7 @@ static int __init cpu_input_boost_init(void)
 		return -ENOMEM;
 
 	INIT_DELAYED_WORK(&b->input_unboost, input_unboost_worker);
+	INIT_DELAYED_WORK(&b->dynamic_stune_unboost, dynamic_stune_unboost_worker);
 	INIT_DELAYED_WORK(&b->max_unboost, max_unboost_worker);
 	init_waitqueue_head(&b->boost_waitq);
 	atomic64_set(&b->max_boost_expires, 0);
@@ -427,7 +478,17 @@ static int __init cpu_input_boost_init(void)
 		goto unregister_handler;
 	}
 
-	boost_thread = kthread_run(cpu_boost_thread, b, "cpu_boostd");
+	boost_thread = kthread_run_perf_critical(cpu_boost_thread, b, "cpu_boostd");
+	if (!IS_ERR(boost_thread)) {
+		struct cpumask perf_mask = CPU_MASK_NONE;
+		int cpu;
+
+		for_each_possible_cpu(cpu) {
+			if (cpu_is_perf(cpu))
+				cpumask_set_cpu(cpu, &perf_mask);
+		}
+		kthread_bind_mask(boost_thread, &perf_mask);
+	}
 	if (IS_ERR(boost_thread)) {
 		pr_err("Failed to start CPU boost thread, err: %ld\n",
 		       PTR_ERR(boost_thread));
