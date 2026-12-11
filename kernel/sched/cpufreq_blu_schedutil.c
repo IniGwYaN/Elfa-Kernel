@@ -307,7 +307,6 @@ static void sugov_calc_avg_cap(struct sugov_policy *sg_policy, u64 curr_ws,
 }
 
 #define NL_RATIO 75
-#define LATENCY_MULTIPLIER			(1000)
 #define DEFAULT_HISPEED_LOAD 90
 static void sugov_walt_adjust(struct sugov_cpu *sg_cpu, unsigned long *util,
 			      unsigned long *max)
@@ -929,20 +928,15 @@ static int sugov_init(struct cpufreq_policy *policy)
 		goto stop_kthread;
 	}
 
-	tunables->up_rate_limit_us = LATENCY_MULTIPLIER;
-	tunables->down_rate_limit_us = LATENCY_MULTIPLIER;
+	/* Up fast (0.5ms), down damped (20ms); WALT PL + iowait boost on. */
+	tunables->up_rate_limit_us = 500;
+	tunables->down_rate_limit_us = 20000;
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = 0;
-	if (policy->cpuinfo.transition_latency) {
-		unsigned int lat = policy->cpuinfo.transition_latency / NSEC_PER_USEC;
+	tunables->pl = true;
 
-		if (lat) {
-			tunables->up_rate_limit_us *= lat;
-			tunables->down_rate_limit_us *= lat;
-		}
-	}
-
-	tunables->iowait_boost_enable = false;
+	tunables->iowait_boost_enable = true;
+	tunables->exp_util = false;
 
 	policy->governor_data = sg_policy;
 	sg_policy->tunables = tunables;
