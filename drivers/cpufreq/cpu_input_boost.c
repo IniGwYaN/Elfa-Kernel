@@ -87,6 +87,17 @@ static bool cpu_is_perf(int cpu)
 	return !cpu_is_lp(cpu);
 }
 
+static void cpu_input_boost_perf_mask(struct cpumask *mask)
+{
+	int cpu;
+
+	cpumask_clear(mask);
+	for_each_possible_cpu(cpu) {
+		if (cpu_is_perf(cpu))
+			cpumask_set_cpu(cpu, mask);
+	}
+}
+
 static u32 get_input_boost_freq(struct cpufreq_policy *policy)
 {
 	u32 freq;
@@ -480,13 +491,9 @@ static int __init cpu_input_boost_init(void)
 
 	boost_thread = kthread_run_perf_critical(cpu_boost_thread, b, "cpu_boostd");
 	if (!IS_ERR(boost_thread)) {
-		struct cpumask perf_mask = CPU_MASK_NONE;
-		int cpu;
+		struct cpumask perf_mask;
 
-		for_each_possible_cpu(cpu) {
-			if (cpu_is_perf(cpu))
-				cpumask_set_cpu(cpu, &perf_mask);
-		}
+		cpu_input_boost_perf_mask(&perf_mask);
 		kthread_bind_mask(boost_thread, &perf_mask);
 	}
 	if (IS_ERR(boost_thread)) {
