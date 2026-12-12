@@ -490,17 +490,14 @@ ifdef CONFIG_LTO_CLANG
   # rebuild the symbol table with llvm-ar to include IR files
   update_lto_symtable = ;				\
 	mv -f $@ $@.tmp;				\
-	$(AR) t $@.tmp > $@.tmp.list;		\
 	$(LLVM_AR) rcsT$(KBUILD_ARFLAGS) $@ 		\
-		$$(cat $@.tmp.list); 			\
+		$$($(AR) t $@.tmp); 			\
 	rm -f $@.tmp
 endif
 
-flist = $(file >$@.rsp_tmp,$(strip $(1)))
-
 ifdef CONFIG_THIN_ARCHIVES
   cmd_make_builtin = $(update_lto_symversions)	\
-	$(call flist,$(filter $(obj-y), $^)) mv -f $@.rsp_tmp $@.rsp; rm -f $@; $(AR) rcSTP$(KBUILD_ARFLAGS)
+	rm -f $@; $(AR) rcSTP$(KBUILD_ARFLAGS)
   cmd_make_empty_builtin = rm -f $@; $(AR) rcSTP$(KBUILD_ARFLAGS)
   quiet_cmd_link_o_target = AR      $@
 else
@@ -511,7 +508,7 @@ endif
 
 # If the list of objects to link is empty, just create an empty built-in.o
 cmd_link_o_target = $(if $(strip $(obj-y)),\
-		      $(cmd_make_builtin) $@ @$@.rsp $(cmd_secanalysis) \
+		      $(cmd_make_builtin) $@ $(filter $(obj-y), $^) \
 		      $(cmd_secanalysis),\
 		      $(cmd_make_empty_builtin) $@)
 
@@ -544,7 +541,7 @@ ifdef CONFIG_THIN_ARCHIVES
   cmd_link_l_target = 					\
 	$(update_lto_symversions)			\
 	rm -f $@; 					\
-	$(call flist,$(lib-y)) $(AR) rcsTP$(KBUILD_ARFLAGS) $@ @$@.rsp_tmp; rm -f $@.rsp_tmp	\
+	$(AR) rcsTP$(KBUILD_ARFLAGS) $@ $(lib-y)	\
 	$(update_lto_symtable)
 else
   cmd_link_l_target = rm -f $@; $(AR) rcs$(KBUILD_ARFLAGS) $@ $(lib-y)
@@ -616,12 +613,12 @@ $($(subst $(obj)/,,$(@:.o=-objs)))    \
 $($(subst $(obj)/,,$(@:.o=-y)))       \
 $($(subst $(obj)/,,$(@:.o=-m)))), $^)
 
-cmd_link_multi-link = $(call flist,$(link_multi_deps)) $(LD) $(ld_flags) -r -o $@ @$@.rsp_tmp $(cmd_secanalysis); rm -f $@.rsp_tmp
+cmd_link_multi-link = $(LD) $(ld_flags) -r -o $@ $(link_multi_deps) $(cmd_secanalysis)
 
 ifdef CONFIG_THIN_ARCHIVES
   quiet_cmd_link_multi-y = AR      $@
   cmd_link_multi-y = $(update_lto_symversions) \
-	rm -f $@; $(call flist,$(link_multi_deps)) $(AR) rcSTP$(KBUILD_ARFLAGS) $@ @$@.rsp_tmp; rm -f $@.rsp_tmp \
+	rm -f $@; $(AR) rcSTP$(KBUILD_ARFLAGS) $@ $(link_multi_deps) \
 	$(update_lto_symtable)
 else
   quiet_cmd_link_multi-y = LD      $@
