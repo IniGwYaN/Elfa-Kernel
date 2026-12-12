@@ -7,11 +7,11 @@ qcom,e10_atl_4000mah {
 	qcom,batt-id-kohm = <68>;
 	qcom,battery-beta = <3380>;
 	qcom,battery-type = "e10_atl_4000mAh";
-	qcom,jeita-fcc-ranges = <0   50   390000
-				51  100  1170000
-				101 150  1170000
+	qcom,jeita-fcc-ranges = <0   50   2800000
+				51  100  2800000
+				101 150  2800000
 				151 450  2800000
-				451 600  1950000>;
+				451 600  2800000>;
 	qcom,jeita-fv-ranges =  <0   50  4400000
 				51  100  4400000
 				101 150  4400000
