@@ -242,7 +242,6 @@ static void dynamic_stune_unboost_worker(struct work_struct *work)
 		reset_stune_boost("top-app", boost_slot);
 		stune_boost_active = false;
 	}
-#endif
 }
 #endif
 

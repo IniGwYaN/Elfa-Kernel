@@ -727,15 +727,11 @@ temp_show(struct device *dev, struct device_attribute *attr, char *buf)
 	struct thermal_zone_device *tz = to_thermal_zone(dev);
 	int temperature, ret;
 
-	if (thermal_dummy_temp(&temperature))
-		goto out;
-
 	ret = thermal_zone_get_temp(tz, &temperature);
 
 	if (ret)
 		return ret;
 
-out:
 	return sprintf(buf, "%d\n", temperature);
 }
 

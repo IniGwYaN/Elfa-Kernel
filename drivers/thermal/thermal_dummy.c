@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Fixed cold readings for every thermal zone, cooling requests dropped.
+ * Real temperatures reported to userspace, cooling requests dropped.
  */
 
 #include <linux/thermal.h>
@@ -9,8 +9,7 @@
 
 bool thermal_dummy_temp(int *temp)
 {
-	*temp = 25000;
-	return true;
+	return false;
 }
 
 bool thermal_dummy_blocked(void)
