@@ -14,7 +14,7 @@ on:
 jobs:
   quick-build:
     name: Quick compile gate
-    uses: ./.github/workflows/build-kernel-lto.yml
+    uses: ./.github/workflows/lto-test.yml
     with:
       variant: ${{ inputs.variant || 'dynamic' }}
       mode: quick

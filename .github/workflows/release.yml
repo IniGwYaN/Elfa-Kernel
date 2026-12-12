@@ -13,21 +13,21 @@ permissions:
 
 jobs:
   build-dynamic:
-    uses: ./.github/workflows/build-kernel-lto.yml
+    uses: ./.github/workflows/lto-test.yml
     with:
       variant: dynamic
       mode: full
     secrets: inherit
 
   build-nse:
-    uses: ./.github/workflows/build-kernel-lto.yml
+    uses: ./.github/workflows/lto-test.yml
     with:
       variant: nse
       mode: full
     secrets: inherit
 
   build-default:
-    uses: ./.github/workflows/build-kernel-lto.yml
+    uses: ./.github/workflows/lto-test.yml
     with:
       variant: default
       mode: full
