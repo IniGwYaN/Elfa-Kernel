@@ -26,6 +26,8 @@
 #include "step-chg-jeita.h"
 #include "storm-watch.h"
 
+extern bool thermal_dummy_blocked(void);
+
 #define smblib_err(chg, fmt, ...)		\
 	pr_err("%s: %s: " fmt, chg->name,	\
 		__func__, ##__VA_ARGS__)	\
@@ -117,6 +119,10 @@ static int smblib_get_jeita_cc_delta(struct smb_charger *chg, int *cc_delta_ua)
 	union power_supply_propval batt_temp;
 	int rc, cc_minus_ua;
 
+	if (thermal_dummy_blocked()) {
+		*cc_delta_ua = 0;
+		return 0;
+	}
 
 	rc = smblib_read(chg, BATTERY_CHARGER_STATUS_2_REG, &stat);
 	if (rc < 0) {
