@@ -1,1 +1,3 @@
 ../sdm845-perf_defconfig
+CONFIG_DEBUG_VM=y
+CONFIG_DEBUG_INFO=y

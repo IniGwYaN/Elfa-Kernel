@@ -46,6 +46,25 @@
  *      " plus space for last_cpupid: | SECTION | NODE | ZONE | LAST_CPUPID ... | FLAGS |
  * classic sparse no space for node:  | SECTION |     ZONE    | ... | FLAGS |
  */
+#ifdef CONFIG_LRU_GEN
+/* preprocessor-safe order_base_2(CONFIG_NR_LRU_GENS + 1) */
+#if CONFIG_NR_LRU_GENS + 1 <= 2
+#define LRU_GEN_WIDTH		1
+#elif CONFIG_NR_LRU_GENS + 1 <= 4
+#define LRU_GEN_WIDTH		2
+#elif CONFIG_NR_LRU_GENS + 1 <= 8
+#define LRU_GEN_WIDTH		3
+#elif CONFIG_NR_LRU_GENS + 1 <= 16
+#define LRU_GEN_WIDTH		4
+#else
+#define LRU_GEN_WIDTH		5
+#endif
+#define LRU_REFS_WIDTH		(CONFIG_TIERS_PER_GEN - 2)
+#else
+#define LRU_GEN_WIDTH		0
+#define LRU_REFS_WIDTH		0
+#endif /* CONFIG_LRU_GEN */
+
 #if defined(CONFIG_SPARSEMEM) && !defined(CONFIG_SPARSEMEM_VMEMMAP)
 #define SECTIONS_WIDTH		SECTIONS_SHIFT
 #else
@@ -75,7 +94,7 @@
 #define LAST_CPUPID_SHIFT 0
 #endif
 
-#if SECTIONS_WIDTH+ZONES_WIDTH+NODES_SHIFT+LAST_CPUPID_SHIFT <= BITS_PER_LONG - NR_PAGEFLAGS
+#if SECTIONS_WIDTH+ZONES_WIDTH+NODES_WIDTH+LRU_GEN_WIDTH+LRU_REFS_WIDTH+LAST_CPUPID_SHIFT <= BITS_PER_LONG - NR_PAGEFLAGS
 #define LAST_CPUPID_WIDTH LAST_CPUPID_SHIFT
 #else
 #define LAST_CPUPID_WIDTH 0

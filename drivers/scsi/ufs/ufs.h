@@ -155,6 +155,17 @@ enum ufs_desc_def_size {
 	QUERY_DESC_INTERCONNECT_DEF_SIZE	= 0x06,
 	QUERY_DESC_GEOMETRY_DEF_SIZE		= 0x44,
 	QUERY_DESC_POWER_DEF_SIZE		= 0x62,
+	QUERY_DESC_HEALTH_DEF_SIZE		= 0x25,
+};
+
+/* Health descriptor parameters offsets in bytes (UFS 2.1, 7.1.3.9) */
+enum health_desc_param {
+	HEALTH_DESC_PARAM_PRE_EOL_INFO		= 0x02,
+	HEALTH_DESC_PARAM_AVG_GB_ERASED		= 0x03,
+	HEALTH_DESC_PARAM_AVG_GB_WRITTEN		= 0x07,
+	HEALTH_DESC_PARAM_LIFE_TIME_A		= 0x0B,
+	HEALTH_DESC_PARAM_LIFE_TIME_B		= 0x0C,
+	HEALTH_DESC_PARAM_VENDOR_RESERVE	= 0x0D,
 };
 
 /* Unit descriptor parameters offsets in bytes*/

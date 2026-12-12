@@ -3916,6 +3916,9 @@ int ufshcd_map_desc_id_to_length(struct ufs_hba *hba,
 	case QUERY_DESC_IDN_INTERCONNECT:
 		*desc_len = hba->desc_size.interc_desc;
 		break;
+	case QUERY_DESC_IDN_HEALTH:
+		*desc_len = hba->desc_size.health_desc;
+		break;
 	case QUERY_DESC_IDN_STRING:
 		*desc_len = QUERY_DESC_MAX_SIZE;
 		break;
@@ -8013,6 +8016,11 @@ static void ufshcd_init_desc_sizes(struct ufs_hba *hba)
 		&hba->desc_size.geom_desc);
 	if (err)
 		hba->desc_size.geom_desc = QUERY_DESC_GEOMETRY_DEF_SIZE;
+
+	err = ufshcd_read_desc_length(hba, QUERY_DESC_IDN_HEALTH, 0,
+		&hba->desc_size.health_desc);
+	if (err)
+		hba->desc_size.health_desc = QUERY_DESC_HEALTH_DEF_SIZE;
 }
 
 static void ufshcd_def_desc_sizes(struct ufs_hba *hba)
@@ -8023,6 +8031,7 @@ static void ufshcd_def_desc_sizes(struct ufs_hba *hba)
 	hba->desc_size.conf_desc = QUERY_DESC_CONFIGURATION_DEF_SIZE;
 	hba->desc_size.unit_desc = QUERY_DESC_UNIT_DEF_SIZE;
 	hba->desc_size.geom_desc = QUERY_DESC_GEOMETRY_DEF_SIZE;
+	hba->desc_size.health_desc = QUERY_DESC_HEALTH_DEF_SIZE;
 }
 
 /**
@@ -9918,10 +9927,58 @@ static void ufshcd_add_spm_lvl_sysfs_nodes(struct ufs_hba *hba)
 		dev_err(hba->dev, "Failed to create sysfs for spm_lvl\n");
 }
 
+static u32 ufshcd_health_be32(const u8 *p)
+{
+	return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
+}
+
+static ssize_t ufshcd_health_desc_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	struct ufs_hba *hba = dev_get_drvdata(dev);
+	u8 desc_buf[QUERY_DESC_HEALTH_DEF_SIZE];
+	int ret;
+	int len = 0;
+
+	memset(desc_buf, 0, sizeof(desc_buf));
+	ret = ufshcd_read_desc(hba, QUERY_DESC_IDN_HEALTH, 0, desc_buf,
+			       sizeof(desc_buf));
+	if (ret) {
+		dev_err(hba->dev, "%s: failed to read health descriptor, err %d\n",
+			__func__, ret);
+		return ret;
+	}
+
+	len += snprintf(buf + len, PAGE_SIZE - len,
+			"pre_eol_info: 0x%02x\n"
+			"avg_gb_erased: %u\n"
+			"avg_gb_written: %u\n"
+			"life_time_a: 0x%02x\n"
+			"life_time_b: 0x%02x\n",
+			desc_buf[HEALTH_DESC_PARAM_PRE_EOL_INFO],
+			ufshcd_health_be32(&desc_buf[HEALTH_DESC_PARAM_AVG_GB_ERASED]),
+			ufshcd_health_be32(&desc_buf[HEALTH_DESC_PARAM_AVG_GB_WRITTEN]),
+			desc_buf[HEALTH_DESC_PARAM_LIFE_TIME_A],
+			desc_buf[HEALTH_DESC_PARAM_LIFE_TIME_B]);
+	return len;
+}
+
+static void ufshcd_add_health_desc_sysfs_nodes(struct ufs_hba *hba)
+{
+	hba->dev_health_attr.show = ufshcd_health_desc_show;
+	hba->dev_health_attr.store = NULL;
+	sysfs_attr_init(&hba->dev_health_attr.attr);
+	hba->dev_health_attr.attr.name = "health_descriptor";
+	hba->dev_health_attr.attr.mode = S_IRUGO;
+	if (device_create_file(hba->dev, &hba->dev_health_attr))
+		dev_err(hba->dev, "Failed to create sysfs for health_descriptor\n");
+}
+
 static inline void ufshcd_add_sysfs_nodes(struct ufs_hba *hba)
 {
 	ufshcd_add_rpm_lvl_sysfs_nodes(hba);
 	ufshcd_add_spm_lvl_sysfs_nodes(hba);
+	ufshcd_add_health_desc_sysfs_nodes(hba);
 }
 
 static void __ufshcd_shutdown_clkscaling(struct ufs_hba *hba)
