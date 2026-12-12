@@ -929,7 +929,7 @@ static int sugov_init(struct cpufreq_policy *policy)
 	}
 
 	/* Up fast (0.5ms), down damped (20ms); WALT PL + iowait boost on. */
-	tunables->up_rate_limit_us = 0;
+	tunables->up_rate_limit_us = 500;
 	tunables->down_rate_limit_us = 20000;
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = 0;
