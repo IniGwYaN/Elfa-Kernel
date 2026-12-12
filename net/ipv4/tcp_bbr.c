@@ -54,6 +54,23 @@ enum bbr_mode {
 	BBR_PROBE_RTT,	/* cut cwnd to min to probe min_rtt */
 };
 
+/* BBRv3: bw probing phases within BBR_PROBE_BW. */
+enum bbr_bw_probe_phase {
+	BBR_BW_PROBE_UP		= 0,  /* push up inflight to probe for bw/vol */
+	BBR_BW_PROBE_DOWN	= 1,  /* drain excess inflight from the queue */
+	BBR_BW_PROBE_CRUISE	= 2,  /* use pipe, with headroom in queue/pipe */
+	BBR_BW_PROBE_REFILL	= 3,  /* refill the pipe again to 100% */
+};
+
+/* BBRv3: how the ACK stream relates to bandwidth probing. */
+enum bbr_ack_phase {
+	BBR_ACKS_INIT,		  /* not probing; no probe feedback */
+	BBR_ACKS_REFILLING,	  /* sending at est. bw to fill pipe */
+	BBR_ACKS_PROBE_STARTING,  /* inflight rising to probe bw */
+	BBR_ACKS_PROBE_FEEDBACK,  /* getting feedback from bw probing */
+	BBR_ACKS_PROBE_STOPPING,  /* stopped probing; still feedback */
+};
+
 /* BBR congestion control block */
 struct bbr {
 	u32	min_rtt_us;	        /* min RTT in min_rtt_win_sec window */
@@ -83,11 +100,30 @@ struct bbr {
 		cwnd_gain:10,	/* current gain for setting cwnd */
 		full_bw_reached:1,   /* reached full bw in Startup? */
 		full_bw_cnt:2,	/* number of rounds without large bw gains */
-		cycle_idx:3,	/* current index in pacing_gain cycle array */
+		cycle_idx:2,	/* current BBR_BW_PROBE_* phase */
 		has_seen_rtt:1, /* have we seen an RTT sample yet? */
-		unused_b:5;
+		full_bw_now:1,	/* plateau in bw over this probe cycle? */
+		bw_probe_samples:1, /* samples reflect bw probing? */
+		prev_probe_too_high:1, /* last probe seen too high loss? */
+		stopped_risky_probe:1, /* stopped probe due to risk? */
+		ack_phase:3,	/* enum bbr_ack_phase */
+		loss_in_round:1, /* loss marked in this round trip? */
+		loss_in_cycle:1, /* loss marked in this cycle? */
+		round_cnt:4;	  /* rounds in current probe phase */
+		/* rounds_since_probe clamped to 15 (max rounds 63) */
 	u32	prior_cwnd;	/* prior cwnd upon entering loss recovery */
 	u32	full_bw;	/* recent bw, to estimate if pipe is full */
+	/* BBRv3 model bounds and probing state. */
+	u32	bw_latest;	 /* max delivered bw in latest round trip */
+	u32	bw_lo;		 /* lower bound on sending bandwidth */
+	u32	inflight_latest; /* max delivered data in latest round */
+	u32	inflight_lo;	 /* lower bound of inflight data range */
+	u32	inflight_hi;	 /* upper bound of inflight data range */
+	u32	bw_probe_up_cnt; /* packets delivered per inflight_hi incr */
+	u32	bw_probe_up_acks;  /* packets (S)ACKed since inflight_hi incr */
+	u32	bw_probe_up_rounds; /* cwnd-limited rounds in PROBE_UP */
+	u32	probe_wait_us;	 /* PROBE_DOWN until next probe */
+	u32	rounds_since_probe; /* packet rounds since bw probe */
 };
 
 #define CYCLE_LEN	8	/* number of phases in a pacing gain cycle */
@@ -113,15 +149,13 @@ static const int bbr_high_gain  = BBR_UNIT * 2885 / 1000 + 1;
 static const int bbr_drain_gain = BBR_UNIT * 1000 / 2885;
 /* The gain for deriving steady-state cwnd tolerates delayed/stretched ACKs: */
 static const int bbr_cwnd_gain  = BBR_UNIT * 2;
-/* The pacing_gain values for the PROBE_BW gain cycle, to discover/share bw: */
+/* BBRv3 pacing gains per bw-probe phase, indexed by enum bbr_bw_probe_phase. */
 static const int bbr_pacing_gain[] = {
-	BBR_UNIT * 5 / 4,	/* probe for more available bw */
-	BBR_UNIT * 3 / 4,	/* drain queue and/or yield bw to other flows */
-	BBR_UNIT, BBR_UNIT, BBR_UNIT,	/* cruise at 1.0*bw to utilize pipe, */
-	BBR_UNIT, BBR_UNIT, BBR_UNIT	/* without creating excess queue... */
+	BBR_UNIT * 5 / 4,	/* UP: probe for more available bw */
+	BBR_UNIT * 91 / 100,	/* DOWN: drain queue and/or yield bw */
+	BBR_UNIT,		/* CRUISE: use pipe with headroom */
+	BBR_UNIT,		/* REFILL: refill pipe to estimated 100% */
 };
-/* Randomize the starting gain cycling phase over N phases: */
-static const u32 bbr_cycle_rand = 7;
 
 /* Try to keep at least this many packets in flight, if things go smoothly. For
  * smooth functioning, a sliding window protocol ACKing every other packet
@@ -146,6 +180,16 @@ static const u32 bbr_lt_bw_ratio = BBR_UNIT / 8;
 static const u32 bbr_lt_bw_diff = 4000 / 8;
 /* If we estimate we're policed, use lt_bw for this many round trips: */
 static const u32 bbr_lt_bw_max_rtts = 48;
+
+/* BBRv3 probing parameters. */
+static const u32 bbr_beta = BBR_UNIT * 30 / 100;	/* loss cut factor */
+static const u32 bbr_loss_thresh = BBR_UNIT * 2 / 100;	/* 2% loss */
+static const u32 bbr_inflight_headroom = BBR_UNIT * 15 / 100;
+static const u32 bbr_bw_probe_cwnd_gain = 1;	/* +0.25 cwnd in UP */
+static const u32 bbr_bw_probe_max_rounds = 63;
+static const u32 bbr_bw_probe_rand_rounds = 2;
+static const u32 bbr_bw_probe_base_us = 2 * 1000 * 1000;	/* 2 sec */
+static const u32 bbr_bw_probe_rand_us = 1 * 1000 * 1000;	/* 1 sec */
 
 /* Do we estimate that STARTUP filled the pipe? */
 static bool bbr_full_bw_reached(const struct sock *sk)
@@ -407,67 +451,393 @@ static void bbr_set_cwnd(struct sock *sk, const struct rate_sample *rs,
 
 done:
 	tp->snd_cwnd = min(cwnd, tp->snd_cwnd_clamp);	/* apply global cap */
+	/* v3: clamp cwnd to the inflight model once the pipe is known full. */
+	if (bbr_full_bw_reached(sk))
+		bbr_bound_cwnd_for_inflight_model(sk);
 	if (bbr->mode == BBR_PROBE_RTT)  /* drain queue, refresh min_rtt */
 		tp->snd_cwnd = min(tp->snd_cwnd, bbr_cwnd_min_target);
 }
 
-/* End cycle phase if it's time and/or we hit the phase's in-flight target. */
-static bool bbr_is_next_cycle_phase(struct sock *sk,
-				    const struct rate_sample *rs)
+
+static void bbr_start_bw_probe_down(struct sock *sk);
+
+/* Is the flow currently probing for bandwidth (STARTUP or REFILL/UP)? */
+static bool bbr_is_probing_bandwidth(struct sock *sk)
 {
-	struct tcp_sock *tp = tcp_sk(sk);
 	struct bbr *bbr = inet_csk_ca(sk);
-	bool is_full_length =
-		skb_mstamp_us_delta(&tp->delivered_mstamp, &bbr->cycle_mstamp) >
-		bbr->min_rtt_us;
-	u32 inflight, bw;
 
-	/* The pacing_gain of 1.0 paces at the estimated bw to try to fully
-	 * use the pipe without increasing the queue.
-	 */
-	if (bbr->pacing_gain == BBR_UNIT)
-		return is_full_length;		/* just use wall clock time */
-
-	inflight = rs->prior_in_flight;  /* what was in-flight before ACK? */
-	bw = bbr_max_bw(sk);
-
-	/* A pacing_gain > 1.0 probes for bw by trying to raise inflight to at
-	 * least pacing_gain*BDP; this may take more than min_rtt if min_rtt is
-	 * small (e.g. on a LAN). We do not persist if packets are lost, since
-	 * a path with small buffers may not hold that much.
-	 */
-	if (bbr->pacing_gain > BBR_UNIT)
-		return is_full_length &&
-			(rs->losses ||  /* perhaps pacing_gain*BDP won't fit */
-			 inflight >= bbr_target_cwnd(sk, bw, bbr->pacing_gain));
-
-	/* A pacing_gain < 1.0 tries to drain extra queue we added if bw
-	 * probing didn't find more bw. If inflight falls to match BDP then we
-	 * estimate queue is drained; persisting would underutilize the pipe.
-	 */
-	return is_full_length ||
-		inflight <= bbr_target_cwnd(sk, bw, BBR_UNIT);
+	return bbr->mode == BBR_STARTUP ||
+		(bbr->mode == BBR_PROBE_BW &&
+		 (bbr->cycle_idx == BBR_BW_PROBE_REFILL ||
+		  bbr->cycle_idx == BBR_BW_PROBE_UP));
 }
 
-static void bbr_advance_cycle_phase(struct sock *sk)
+static void bbr_set_cycle_idx(struct sock *sk, int cycle_idx)
 {
 	struct tcp_sock *tp = tcp_sk(sk);
 	struct bbr *bbr = inet_csk_ca(sk);
 
-	bbr->cycle_idx = (bbr->cycle_idx + 1) & (CYCLE_LEN - 1);
+	bbr->cycle_idx = cycle_idx;
 	bbr->cycle_mstamp = tp->delivered_mstamp;
+	bbr->round_cnt = 0;
 	bbr->pacing_gain = bbr->lt_use_bw ? BBR_UNIT :
 					    bbr_pacing_gain[bbr->cycle_idx];
+	if (bbr->mode == BBR_PROBE_BW && cycle_idx == BBR_BW_PROBE_UP)
+		bbr->cwnd_gain = bbr_cwnd_gain +
+			BBR_UNIT * bbr_bw_probe_cwnd_gain / 4;
+	else if (bbr->mode == BBR_PROBE_BW)
+		bbr->cwnd_gain = bbr_cwnd_gain;
 }
 
-/* Gain cycling: cycle pacing gain to converge to fair share of available bw. */
-static void bbr_update_cycle_phase(struct sock *sk,
+static void bbr_reset_full_bw(struct sock *sk)
+{
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	bbr->full_bw = 0;
+	bbr->full_bw_cnt = 0;
+	bbr->full_bw_now = 0;
+}
+
+static bool bbr_has_elapsed_in_phase(struct sock *sk, u32 interval_us)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	return skb_mstamp_us_delta(&tp->delivered_mstamp,
+				   &bbr->cycle_mstamp) >= interval_us;
+}
+
+/* Inflight with 15% headroom below inflight_hi (v3 cruise operating point). */
+static u32 bbr_inflight_with_headroom(struct sock *sk)
+{
+	struct bbr *bbr = inet_csk_ca(sk);
+	u32 headroom;
+
+	if (bbr->inflight_hi == ~0U)
+		return ~0U;
+
+	headroom = (u32)(((u64)bbr->inflight_hi * bbr_inflight_headroom) >>
+			BBR_SCALE);
+	headroom = max(headroom, 1U);
+	return max_t(u32, bbr->inflight_hi - headroom, bbr_cwnd_min_target);
+}
+
+/* Target inflight: estimated BDP, unless congestion already cut cwnd. */
+static u32 bbr_target_inflight(struct sock *sk, u32 bw)
+{
+	return min(bbr_target_cwnd(sk, bw, BBR_UNIT), tcp_sk(sk)->snd_cwnd);
+}
+
+static void bbr_reset_lower_bounds(struct sock *sk)
+{
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	bbr->bw_lo = ~0U;
+	bbr->inflight_lo = ~0U;
+}
+
+static void bbr_reset_congestion_signals(struct sock *sk)
+{
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	bbr->loss_in_round = 0;
+	bbr->loss_in_cycle = 0;
+	bbr->bw_latest = 0;
+	bbr->inflight_latest = 0;
+}
+
+static void bbr_init_lower_bounds(struct sock *sk, bool init_bw)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	if (init_bw && bbr->bw_lo == ~0U)
+		bbr->bw_lo = bbr_bw(sk);
+	if (bbr->inflight_lo == ~0U)
+		bbr->inflight_lo = tp->snd_cwnd;
+}
+
+/* v3 loss response: cut lower bounds to (1-beta), floored at latest delivery. */
+static void bbr_loss_lower_bounds(struct sock *sk)
+{
+	struct bbr *bbr = inet_csk_ca(sk);
+	u32 loss_cut = BBR_UNIT - bbr_beta;
+
+	bbr->bw_lo = max_t(u32, bbr->bw_latest,
+			   (u32)(((u64)bbr->bw_lo * loss_cut) >> BBR_SCALE));
+	bbr->inflight_lo = max_t(u32, bbr->inflight_latest,
+			   (u32)(((u64)bbr->inflight_lo * loss_cut) >> BBR_SCALE));
+}
+
+static void bbr_adapt_lower_bounds(struct sock *sk)
+{
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	if (bbr_is_probing_bandwidth(sk))
+		return;
+
+	if (bbr->loss_in_round) {
+		bbr_init_lower_bounds(sk, true);
+		bbr_loss_lower_bounds(sk);
+	}
+	bbr->bw_lo = max(1U, bbr->bw_lo);
+}
+
+/* Bound cwnd for the v3 inflight model: cap by inflight_hi while probing,
+ * by inflight with headroom in CRUISE/PROBE_RTT, always by inflight_lo. */
+static void bbr_bound_cwnd_for_inflight_model(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct bbr *bbr = inet_csk_ca(sk);
+	u32 cap = ~0U;
+
+	if (bbr->mode == BBR_PROBE_BW && bbr->cycle_idx != BBR_BW_PROBE_CRUISE)
+		cap = bbr->inflight_hi;
+	else if (bbr->mode == BBR_PROBE_RTT ||
+		 (bbr->mode == BBR_PROBE_BW &&
+		  bbr->cycle_idx == BBR_BW_PROBE_CRUISE))
+		cap = bbr_inflight_with_headroom(sk);
+	cap = min(cap, bbr->inflight_lo);
+	cap = max_t(u32, cap, bbr_cwnd_min_target);
+	if (cap < tp->snd_cwnd)
+		tp->snd_cwnd = cap;
+}
+
+static void bbr_raise_inflight_hi_slope(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct bbr *bbr = inet_csk_ca(sk);
+	u32 growth_this_round, cnt;
+
+	growth_this_round = 1 << min(bbr->bw_probe_up_rounds, 15U);
+	bbr->bw_probe_up_rounds = min(bbr->bw_probe_up_rounds + 1, 15U);
+	cnt = tp->snd_cwnd / growth_this_round;
+	bbr->bw_probe_up_cnt = max(cnt, 1U);
+}
+
+static bool bbr_is_inflight_too_high(struct sock *sk,
+				      const struct rate_sample *rs)
+{
+	u32 inflight_now, thresh;
+
+	inflight_now = tcp_packets_in_flight(tcp_sk(sk));
+	if (rs->losses == 0 || inflight_now == 0)
+		return false;
+	thresh = (u32)(((u64)inflight_now * bbr_loss_thresh) >> BBR_SCALE);
+	return rs->losses > thresh;
+}
+
+static void bbr_probe_inflight_hi_upward(struct sock *sk,
+					  const struct rate_sample *rs)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct bbr *bbr = inet_csk_ca(sk);
+	u32 delta;
+
+	if (!tcp_is_cwnd_limited(sk) || tp->snd_cwnd < bbr->inflight_hi)
+		return;
+	bbr->bw_probe_up_acks += rs->acked_sacked;
+	if (bbr->bw_probe_up_cnt && bbr->bw_probe_up_acks >= bbr->bw_probe_up_cnt) {
+		delta = bbr->bw_probe_up_acks / bbr->bw_probe_up_cnt;
+		bbr->bw_probe_up_acks -= delta * bbr->bw_probe_up_cnt;
+		bbr->inflight_hi += delta;
+	}
+	if (bbr->round_start)
+		bbr_raise_inflight_hi_slope(sk);
+}
+
+static void bbr_handle_inflight_too_high(struct sock *sk,
+					  const struct rate_sample *rs)
+{
+	struct bbr *bbr = inet_csk_ca(sk);
+	u32 inflight_now = tcp_packets_in_flight(tcp_sk(sk));
+
+	bbr->prev_probe_too_high = 1;
+	bbr->bw_probe_samples = 0;	/* react once per probe */
+	if (!rs->is_app_limited) {
+		bbr->inflight_hi = max_t(u32, inflight_now,
+			 (u32)(((u64)bbr_target_inflight(sk, bbr_bw(sk)) *
+				(BBR_UNIT - bbr_beta)) >> BBR_SCALE));
+	}
+	if (bbr->mode == BBR_PROBE_BW && bbr->cycle_idx == BBR_BW_PROBE_UP)
+		bbr_start_bw_probe_down(sk);
+}
+
+static void bbr_pick_probe_wait(struct sock *sk)
+{
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	bbr->rounds_since_probe = 0;
+	bbr->probe_wait_us = bbr_bw_probe_base_us +
+		prandom_u32_max(bbr_bw_probe_rand_us);
+}
+
+static bool bbr_is_reno_coexistence_probe_time(struct sock *sk)
+{
+	struct bbr *bbr = inet_csk_ca(sk);
+	u32 rounds;
+
+	rounds = min(bbr_bw_probe_max_rounds,
+		     bbr_target_inflight(sk, bbr_bw(sk)));
+	return bbr->rounds_since_probe >= rounds;
+}
+
+static void bbr_start_bw_probe_refill(struct sock *sk, u32 probe_up_rounds)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	bbr_reset_lower_bounds(sk);
+	bbr->bw_probe_up_rounds = min(probe_up_rounds, 15U);
+	bbr->bw_probe_up_acks = 0;
+	bbr->stopped_risky_probe = 0;
+	bbr->ack_phase = BBR_ACKS_REFILLING;
+	bbr->next_rtt_delivered = tp->delivered;
+	bbr_set_cycle_idx(sk, BBR_BW_PROBE_REFILL);
+}
+
+static void bbr_start_bw_probe_up(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	bbr->ack_phase = BBR_ACKS_PROBE_STARTING;
+	bbr->next_rtt_delivered = tp->delivered;
+	bbr_reset_full_bw(sk);
+	bbr->full_bw = bbr_bw(sk);
+	bbr_set_cycle_idx(sk, BBR_BW_PROBE_UP);
+	bbr_raise_inflight_hi_slope(sk);
+}
+
+static void bbr_start_bw_probe_down(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	bbr_reset_congestion_signals(sk);
+	bbr->bw_probe_up_cnt = ~0U;	/* stop growing inflight_hi */
+	bbr_pick_probe_wait(sk);
+	bbr->ack_phase = BBR_ACKS_PROBE_STOPPING;
+	bbr->next_rtt_delivered = tp->delivered;
+	bbr_set_cycle_idx(sk, BBR_BW_PROBE_DOWN);
+}
+
+static void bbr_start_bw_probe_cruise(struct sock *sk)
+{
+	struct bbr *bbr = inet_csk_ca(sk);
+
+	if (bbr->inflight_lo != ~0U)
+		bbr->inflight_lo = min(bbr->inflight_lo, bbr->inflight_hi);
+	bbr_set_cycle_idx(sk, BBR_BW_PROBE_CRUISE);
+}
+
+static bool bbr_adapt_upper_bounds(struct sock *sk,
 				   const struct rate_sample *rs)
 {
 	struct bbr *bbr = inet_csk_ca(sk);
+	u32 inflight_now = tcp_packets_in_flight(tcp_sk(sk));
 
-	if (bbr->mode == BBR_PROBE_BW && bbr_is_next_cycle_phase(sk, rs))
-		bbr_advance_cycle_phase(sk);
+	if (bbr->ack_phase == BBR_ACKS_PROBE_STARTING && bbr->round_start)
+		bbr->ack_phase = BBR_ACKS_PROBE_FEEDBACK;
+	if (bbr->ack_phase == BBR_ACKS_PROBE_STOPPING && bbr->round_start) {
+		bbr->bw_probe_samples = 0;
+		bbr->ack_phase = BBR_ACKS_INIT;
+		if (bbr->mode == BBR_PROBE_BW && bbr->stopped_risky_probe &&
+		    !bbr->prev_probe_too_high) {
+			bbr_start_bw_probe_refill(sk, 0);
+			return true;	/* state transition decided */
+		}
+	}
+	if (bbr_is_inflight_too_high(sk, rs)) {
+		if (bbr->bw_probe_samples)
+			bbr_handle_inflight_too_high(sk, rs);
+	} else {
+		if (bbr->inflight_hi == ~0U)
+			return false;
+		if (inflight_now > bbr->inflight_hi)
+			bbr->inflight_hi = inflight_now;
+		if (bbr->mode == BBR_PROBE_BW &&
+		    bbr->cycle_idx == BBR_BW_PROBE_UP)
+			bbr_probe_inflight_hi_upward(sk, rs);
+	}
+	return false;
+}
+
+static bool bbr_check_time_to_probe_bw(struct sock *sk)
+{
+	if (bbr_has_elapsed_in_phase(sk, inet_csk_ca(sk)->probe_wait_us) ||
+	    bbr_is_reno_coexistence_probe_time(sk)) {
+		bbr_start_bw_probe_refill(sk, 0);
+		return true;
+	}
+	return false;
+}
+
+static bool bbr_check_time_to_cruise(struct sock *sk, u32 inflight, u32 bw)
+{
+	if (inflight > bbr_inflight_with_headroom(sk))
+		return false;
+	return inflight <= bbr_target_cwnd(sk, bw, BBR_UNIT);
+}
+
+static void bbr_update_cycle_phase(struct sock *sk,
+				   const struct rate_sample *rs)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct bbr *bbr = inet_csk_ca(sk);
+	u32 inflight, bw;
+
+	if (!bbr_full_bw_reached(sk))
+		return;
+	if (bbr_adapt_upper_bounds(sk, rs))
+		return;		/* state transition decided */
+	if (bbr->mode != BBR_PROBE_BW)
+		return;
+
+	inflight = rs->prior_in_flight;
+	bw = bbr_bw(sk);
+	if (bbr->round_start && bbr->round_cnt < 15)
+		bbr->round_cnt++;
+	if (bbr->mode == BBR_PROBE_BW && !bbr_is_probing_bandwidth(sk) &&
+	    bbr->rounds_since_probe < 0xFF)
+		bbr->rounds_since_probe++;
+
+	switch (bbr->cycle_idx) {
+	case BBR_BW_PROBE_CRUISE:
+		if (bbr_check_time_to_probe_bw(sk))
+			return;		/* transition decided */
+		break;
+	case BBR_BW_PROBE_REFILL:
+		if (bbr->round_start) {
+			bbr->bw_probe_samples = 1;
+			bbr_start_bw_probe_up(sk);
+		}
+		break;
+	case BBR_BW_PROBE_UP:
+		if (bbr->prev_probe_too_high && inflight >= bbr->inflight_hi) {
+			bbr->stopped_risky_probe = 1;
+		}
+		if (tp->is_cwnd_limited &&
+		    tp->snd_cwnd >= bbr->inflight_hi) {
+			bbr_reset_full_bw(sk);
+			bbr->full_bw = bbr_bw(sk);
+		} else if (bbr->full_bw_now) {
+			bbr_start_bw_probe_down(sk);
+		}
+		break;
+	case BBR_BW_PROBE_DOWN:
+		if (bbr_check_time_to_probe_bw(sk))
+			return;		/* transition decided */
+		if (bbr_check_time_to_cruise(sk, inflight, bw))
+			bbr_start_bw_probe_cruise(sk);
+		break;
+	default:
+		WARN_ONCE(1, "BBR invalid cycle index %u" BS "\n", bbr->cycle_idx);
+		break;
+	}
+	/* v3 pacing/cwnd gains follow the probe phase (set on transition). */
+	if (bbr->mode == BBR_PROBE_BW && !bbr->lt_use_bw)
+		bbr->pacing_gain = bbr_pacing_gain[bbr->cycle_idx];
 }
 
 static void bbr_reset_startup_mode(struct sock *sk)
@@ -486,8 +856,7 @@ static void bbr_reset_probe_bw_mode(struct sock *sk)
 	bbr->mode = BBR_PROBE_BW;
 	bbr->pacing_gain = BBR_UNIT;
 	bbr->cwnd_gain = bbr_cwnd_gain;
-	bbr->cycle_idx = CYCLE_LEN - 1 - prandom_u32_max(bbr_cycle_rand);
-	bbr_advance_cycle_phase(sk);	/* flip to next phase of gain cycle */
+	bbr_start_bw_probe_down(sk);	/* enter cycle via DOWN after drain */
 }
 
 static void bbr_reset_mode(struct sock *sk)
@@ -641,6 +1010,23 @@ static void bbr_update_bw(struct sock *sk, const struct rate_sample *rs)
 		bbr->rtt_cnt++;
 		bbr->round_start = 1;
 		bbr->packet_conservation = 0;
+		/* v3: per-round congestion signals (adapt at round end). */
+		bbr->loss_in_cycle |= bbr->loss_in_round;
+		bbr_adapt_lower_bounds(sk);
+		bbr->bw_latest = 0;
+		bbr->inflight_latest = 0;
+		bbr->loss_in_round = 0;
+	}
+	/* v3: track latest-round delivery signals. */
+	if (rs->losses > 0)
+		bbr->loss_in_round = 1;
+	if (rs->interval_us > 0 && rs->acked_sacked > 0) {
+		u64 sample_bw = (u64)rs->delivered * BW_UNIT;
+		do_div(sample_bw, rs->interval_us);
+		if ((u32)sample_bw > bbr->bw_latest)
+			bbr->bw_latest = (u32)sample_bw;
+		if ((u32)rs->delivered > bbr->inflight_latest)
+			bbr->inflight_latest = rs->delivered;
 	}
 
 	bbr_lt_bw_sampling(sk, rs);
@@ -784,9 +1170,9 @@ static void bbr_update_min_rtt(struct sock *sk, const struct rate_sample *rs)
 static void bbr_update_model(struct sock *sk, const struct rate_sample *rs)
 {
 	bbr_update_bw(sk, rs);
-	bbr_update_cycle_phase(sk, rs);
 	bbr_check_full_bw_reached(sk, rs);
 	bbr_check_drain(sk, rs);
+	bbr_update_cycle_phase(sk, rs);
 	bbr_update_min_rtt(sk, rs);
 }
 
@@ -832,7 +1218,25 @@ static void bbr_init(struct sock *sk)
 	bbr->full_bw = 0;
 	bbr->full_bw_cnt = 0;
 	bbr->cycle_mstamp.v64 = 0;
-	bbr->cycle_idx = 0;
+	bbr->cycle_idx = BBR_BW_PROBE_DOWN;
+	bbr->full_bw_now = 0;
+	bbr->bw_probe_samples = 0;
+	bbr->prev_probe_too_high = 0;
+	bbr->stopped_risky_probe = 0;
+	bbr->ack_phase = BBR_ACKS_INIT;
+	bbr->loss_in_round = 0;
+	bbr->loss_in_cycle = 0;
+	bbr->round_cnt = 0;
+	bbr->bw_latest = 0;
+	bbr->bw_lo = ~0U;
+	bbr->inflight_latest = 0;
+	bbr->inflight_lo = ~0U;
+	bbr->inflight_hi = ~0U;
+	bbr->bw_probe_up_cnt = ~0U;
+	bbr->bw_probe_up_acks = 0;
+	bbr->bw_probe_up_rounds = 0;
+	bbr->probe_wait_us = 0;
+	bbr->rounds_since_probe = 0;
 	bbr_reset_lt_bw_sampling(sk);
 	bbr_reset_startup_mode(sk);
 }
@@ -935,5 +1339,3 @@ MODULE_AUTHOR("Soheil Hassas Yeganeh <soheil@google.com>");
 MODULE_LICENSE("Dual BSD/GPL");
 MODULE_DESCRIPTION("TCP BBR (Bottleneck Bandwidth and RTT)");
 
-/* BBRv3 custom backport tweaks for aggressive gaming responsiveness */
-#define BBR_SCALE 8
