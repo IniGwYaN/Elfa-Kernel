@@ -749,7 +749,7 @@ static unsigned long waltgov_get_util(struct waltgov_cpu *wg_cpu)
 #define NL_RATIO 75
 #define DEFAULT_HISPEED_LOAD 90
 #define DEFAULT_CPU0_RTG_BOOST_FREQ 1000000
-#define DEFAULT_CPU4_RTG_BOOST_FREQ 768000
+#define DEFAULT_CPU4_RTG_BOOST_FREQ 1363200
 #if LINUX_VERSION_CODE > KERNEL_VERSION(4, 14, 0)
 #define DEFAULT_CPU7_RTG_BOOST_FREQ 0
 #endif
@@ -1744,9 +1744,9 @@ static int waltgov_init(struct cpufreq_policy *policy)
 
 	gov_attr_set_init(&tunables->attr_set, &wg_policy->tunables_hook);
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
-	tunables->up_rate_limit_us = 500;
-	tunables->down_rate_limit_us = 20000;
-	tunables->pl = true;
+	tunables->up_rate_limit_us = 0;
+	tunables->down_rate_limit_us = 0;
+	tunables->pl = false;
 	tunables->exp_util = false;
 	tunables->adaptive_low_freq = 0;
 	tunables->adaptive_high_freq = 0;
