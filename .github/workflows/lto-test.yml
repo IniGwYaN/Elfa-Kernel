@@ -1,0 +1,14 @@
+name: LTO test build
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        type: choice
+        options: [dynamic]
+        default: dynamic
+        required: true
+jobs:
+  lto-build:
+    uses: ./.github/workflows/build-kernel-lto.yml
+    with:
+      variant: ${{ inputs.variant }}
