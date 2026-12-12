@@ -303,11 +303,6 @@ static struct task_struct *__kthread_create_on_node(int (*threadfn)(void *data),
 		 * The kernel thread should not inherit these properties.
 		 */
 		sched_setscheduler_nocheck(task, SCHED_NORMAL, &param);
-	if (task->flags & PF_PERF_CRITICAL) {
-		struct sched_param param = { .sched_priority = MAX_RT_PRIO - 1 };
-
-		sched_setscheduler_nocheck(task, SCHED_FIFO, &param);
-	}
 		set_cpus_allowed_ptr(task, cpu_all_mask);
 	}
 	kfree(create);

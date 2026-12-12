@@ -256,7 +256,6 @@ struct ufs_desc_size {
 	int interc_desc;
 	int unit_desc;
 	int conf_desc;
-	int health_desc;
 };
 
 /**
@@ -792,7 +791,6 @@ struct ufs_hba {
 	int spm_lvl;
 	struct device_attribute rpm_lvl_attr;
 	struct device_attribute spm_lvl_attr;
-	struct device_attribute dev_health_attr;
 	int pm_op_in_progress;
 
 	struct ufshcd_lrb *lrb;

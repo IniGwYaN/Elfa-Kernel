@@ -90,9 +90,6 @@
 
 #include "sched.h"
 #include "walt.h"
-#ifdef CONFIG_SCHED_BORE
-#include <linux/sched/bore.h>
-#endif /* CONFIG_SCHED_BORE */
 #include "../workqueue_internal.h"
 #include "../smpboot.h"
 #include "../time/tick-internal.h"
@@ -745,11 +742,7 @@ int tg_nop(struct task_group *tg, void *data)
 
 static void set_load_weight(struct task_struct *p)
 {
-#ifdef CONFIG_SCHED_BORE
-	int prio = effective_prio_bore(p);
-#else /* !CONFIG_SCHED_BORE */
 	int prio = p->static_prio - MAX_RT_PRIO;
-#endif /* CONFIG_SCHED_BORE */
 	struct load_weight *load = &p->se.load;
 
 	/*
@@ -2335,11 +2328,6 @@ static void __sched_fork(unsigned long clone_flags, struct task_struct *p)
 	p->last_sleep_ts		= 0;
 	p->last_cpu_selected_ts		= 0;
 
-
-#ifdef CONFIG_SCHED_BORE
-	reset_task_bore(p);
-#endif // CONFIG_SCHED_BORE
-
 	INIT_LIST_HEAD(&p->se.group_node);
 
 #ifdef CONFIG_FAIR_GROUP_SCHED
@@ -2505,10 +2493,6 @@ static inline void init_schedstats(void) {}
  */
 int sched_fork(unsigned long clone_flags, struct task_struct *p)
 {
-#ifdef CONFIG_SCHED_BORE
-	task_fork_bore(p, current, clone_flags, sched_ktime_clock());
-#endif
-
 	unsigned long flags;
 	int cpu;
 
@@ -8249,9 +8233,6 @@ void __init sched_init(void)
 		init_waitqueue_head(bit_wait_table + i);
 
 	sched_boost_parse_dt();
-#ifdef CONFIG_SCHED_BORE
-	sched_init_bore();
-#endif // CONFIG_SCHED_BORE
 	init_clusters();
 
 #ifdef CONFIG_FAIR_GROUP_SCHED
@@ -9735,14 +9716,3 @@ find_first_cpu_bit(struct task_struct *p, const cpumask_t *search_cpus,
 	return i;
 }
 #endif
-
-/* Elfa Tunables Interface */
-static unsigned int elfa_cpu_boost_level = 0;
-static ssize_t elfa_boost_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf) {
-    return sprintf(buf, "%u\n", elfa_cpu_boost_level);
-}
-static ssize_t elfa_boost_store(struct kobject *kobj, struct kobj_attribute *attr, const char *buf, size_t count) {
-    sscanf(buf, "%u", &elfa_cpu_boost_level);
-    return count;
-}
-static struct kobj_attribute elfa_boost_attr = __ATTR(cpu_boost, 0644, elfa_boost_show, elfa_boost_store);

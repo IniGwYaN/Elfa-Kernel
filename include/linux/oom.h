@@ -58,22 +58,6 @@ static inline bool oom_task_origin(const struct task_struct *p)
 	return p->signal->oom_flag_origin;
 }
 
-#ifdef CONFIG_MMU
-extern struct task_struct *oom_reaper_list;
-extern wait_queue_head_t oom_reaper_wait;
-
-static inline bool oom_reaping_in_progress(void)
-{
-	/* racy check to see if oom reaping could be in progress */
-	return READ_ONCE(oom_reaper_list) || !waitqueue_active(&oom_reaper_wait);
-}
-#else
-static inline bool oom_reaping_in_progress(void)
-{
-	return false;
-}
-#endif
-
 static inline bool tsk_is_oom_victim(struct task_struct * tsk)
 {
 	return tsk->signal->oom_mm;
