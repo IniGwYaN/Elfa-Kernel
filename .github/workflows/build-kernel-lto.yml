@@ -36,42 +36,6 @@ on:
 
         value: ${{ jobs.build-kernel.outputs.run_id }}
 
-  workflow_dispatch:
-
-    inputs:
-
-      variant:
-
-        description: 'Varian partisi fstab: default (System_Ext), nse (Non-System_Ext), dynamic (tanpa injection)'
-
-        required: true
-
-        type: choice
-
-        options: [default, nse, dynamic]
-
-      profile:
-
-        description: Nama profil varian di variants/<profile> (kosongkan utk stock)
-
-        required: false
-
-        type: string
-
-        default: ''
-
-      mode:
-
-        description: quick=hanya kompilasi, full=build+pack
-
-        required: false
-
-        type: choice
-
-        options: [full, quick]
-
-        default: full
-
 permissions:
 
   contents: read
