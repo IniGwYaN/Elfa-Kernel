@@ -304,6 +304,10 @@ jobs:
 
           add 'CONFIG_ZRAM_WRITEBACK=y'
 
+          add 'CONFIG_SCHEDSTATS=n'
+
+          add 'CONFIG_DEBUG_INFO=n'
+
       - name: Apply variant profile (undervolt/overclock)
 
         shell: bash
