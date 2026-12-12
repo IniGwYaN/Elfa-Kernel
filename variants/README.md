@@ -1,7 +1,7 @@
 # Variant Profiles
 
 Setiap varian undervolt/overclock adalah folder di bawah `variants/`, dibuat sekali,
-dipakai ulang untuk build mana pun (v1, v2, dst). Pilih lewat input `profile` pada workflow `build-kernel.yml`.
+dipakai ulang untuk build mana pun (v1, v2, dst). Pilih lewat input `profile` pada workflow `LTO build`.
 
 ```
 variants/

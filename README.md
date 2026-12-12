@@ -4,7 +4,7 @@ Custom kernel for **POCO F1 (beryllium)** based on **LineageOS 20 (Android 13)**
 
 ## Building
 
-Run the `build-kernel.yml` workflow (Actions → Run workflow). Variant: `dynamic`. Runner `ubuntu-24.04` + container `ubuntu:focal`.
+Run the `LTO build` workflow (Actions → Run workflow). Variant: `dynamic`. Full LTO (Clang/Proton), single build path. Runner `ubuntu-24.04` + container `ubuntu:focal`.
 
 ## Installation
 
