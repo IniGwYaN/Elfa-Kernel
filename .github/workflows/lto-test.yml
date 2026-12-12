@@ -16,6 +16,16 @@ on:
 
         default: dynamic
 
+      mode:
+
+        type: choice
+
+        description: quick=hanya kompilasi, full=build+pack
+
+        options: [full, quick]
+
+        default: full
+
   workflow_call:
 
     inputs:
