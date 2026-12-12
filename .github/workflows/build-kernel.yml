@@ -262,6 +262,10 @@ jobs:
 
           add() { grep -qxF "$1" "$KCFG" || echo "$1" >> "$KCFG"; }
 
+          add 'CONFIG_MSM_PERFORMANCE=y'
+
+          add 'CONFIG_CPU_BOOST=y'
+
           add 'CONFIG_IOSCHED_DEADLINE=n'
 
           add 'CONFIG_IOSCHED_ANXIETY=y'
@@ -296,9 +300,9 @@ jobs:
 
           add 'CONFIG_CLEANCACHE=y'
 
-          add 'CONFIG_THERMAL_GOV_POWER_ALLOCATOR=n'
+          add 'CONFIG_THERMAL_GOV_POWER_ALLOCATOR=y'
 
-          add 'CONFIG_QTI_THERMAL_LIMITS_DCVS=y'
+          add 'CONFIG_QTI_THERMAL_LIMITS_DCVS=n'
 
           add 'CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y'
 
