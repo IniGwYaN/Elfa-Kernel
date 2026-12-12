@@ -58,6 +58,8 @@ static DEFINE_SPINLOCK(suspend_lock);
 
 #define TAG "msm_adreno_tz: "
 
+static unsigned int adrenoboost;
+
 static u64 suspend_time;
 static u64 suspend_start;
 static unsigned long acc_total, acc_relative_busy;
@@ -86,6 +88,23 @@ u64 suspend_time_ms(void)
 	/* Update the suspend_start sample again */
 	suspend_start = suspend_sampling_time;
 	return time_diff;
+}
+
+static ssize_t adrenoboost_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return sprintf(buf, "%u\n", adrenoboost);
+}
+
+static ssize_t adrenoboost_save(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	int input;
+
+	sscanf(buf, "%d ", &input);
+	adrenoboost = (input >= 0 && input <= 3) ? input : 0;
+
+	return count;
 }
 
 static ssize_t gpu_load_show(struct device *dev,
@@ -140,9 +159,14 @@ static DEVICE_ATTR(suspend_time, 0444,
 		suspend_time_show,
 		NULL);
 
+static DEVICE_ATTR(adrenoboost, 0644,
+		adrenoboost_show,
+		adrenoboost_save);
+
 static const struct device_attribute *adreno_tz_attr_list[] = {
 		&dev_attr_gpu_load,
 		&dev_attr_suspend_time,
+		&dev_attr_adrenoboost,
 		NULL
 };
 
@@ -374,7 +398,11 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 
 	*freq = stats.current_frequency;
 	priv->bin.total_time += stats.total_time;
-	priv->bin.busy_time += stats.busy_time;
+	if ((unsigned int)(priv->bin.busy_time + stats.busy_time) >= MIN_BUSY)
+		priv->bin.busy_time +=
+			stats.busy_time * (1 + (adrenoboost * 3) / 2);
+	else
+		priv->bin.busy_time += stats.busy_time;
 
 	if (stats.private_data)
 		context_count =  *((int *)stats.private_data);
