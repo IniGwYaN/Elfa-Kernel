@@ -110,7 +110,6 @@ menu "Caches"
 source "fs/fscache/Kconfig"
 source "fs/cachefiles/Kconfig"
 
-    source "fs/nomount/Kconfig"
 endmenu
 
 if BLOCK
@@ -311,7 +310,5 @@ endif # NETWORK_FILESYSTEMS
 
 source "fs/nls/Kconfig"
 source "fs/dlm/Kconfig"
-
-source "fs/erofs/Kconfig"
 
 endmenu

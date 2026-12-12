@@ -480,9 +480,6 @@ static void handle_thermal_trip(struct thermal_zone_device *tz, int trip)
 {
 	enum thermal_trip_type type;
 
-	if (thermal_dummy_blocked())
-		return;
-
 	/* Ignore disabled trip points */
 	if (test_bit(trip, &tz->trips_disabled))
 		return;
@@ -650,9 +647,6 @@ void thermal_zone_device_update_temp(struct thermal_zone_device *tz,
 {
 	int count;
 
-	if (thermal_dummy_blocked())
-		return;
-
 	if (atomic_read(&in_suspend) && (!tz->ops->is_wakeable ||
 		!(tz->ops->is_wakeable(tz))))
 		return;
@@ -673,9 +667,6 @@ void thermal_zone_device_update(struct thermal_zone_device *tz,
 				enum thermal_notify_event event)
 {
 	int count;
-
-	if (thermal_dummy_blocked())
-		return;
 
 	if (atomic_read(&in_suspend) && (!tz->ops->is_wakeable ||
 		!(tz->ops->is_wakeable(tz))))
@@ -723,15 +714,11 @@ temp_show(struct device *dev, struct device_attribute *attr, char *buf)
 	struct thermal_zone_device *tz = to_thermal_zone(dev);
 	int temperature, ret;
 
-	if (thermal_dummy_temp(&temperature))
-		goto out;
-
 	ret = thermal_zone_get_temp(tz, &temperature);
 
 	if (ret)
 		return ret;
 
-out:
 	return sprintf(buf, "%d\n", temperature);
 }
 
@@ -1387,9 +1374,6 @@ thermal_cooling_device_cur_state_store(struct device *dev,
 
 	if ((long)state < 0)
 		return -EINVAL;
-
-	if (thermal_dummy_blocked())
-		return count;
 
 	mutex_lock(&cdev->lock);
 	cdev->sysfs_cur_state_req = state;

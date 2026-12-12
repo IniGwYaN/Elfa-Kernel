@@ -142,9 +142,6 @@ static inline int hpage_nr_pages(struct page *page)
 	return 1;
 }
 
-#define thp_nr_pages(page)	hpage_nr_pages(page)
-
-
 extern int do_huge_pmd_numa_page(struct fault_env *fe, pmd_t orig_pmd);
 
 extern struct page *huge_zero_page;

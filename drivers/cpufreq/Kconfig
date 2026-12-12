@@ -120,22 +120,6 @@ config CPU_FREQ_DEFAULT_GOV_INTERACTIVE
 	  loading your cpufreq low-level hardware driver, using the
 	  'interactive' governor for latency-sensitive workloads.
 
-config CPU_FREQ_DEFAULT_GOV_BLU_SCHEDUTIL
-	bool "blu_schedutil"
-	depends on SMP
-	select CPU_FREQ_GOV_BLU_SCHEDUTIL
-	select CPU_FREQ_GOV_PERFORMANCE
-	help
-	  Use the 'blu_schedutil' CPUFreq governor by default.
-
-config CPU_FREQ_DEFAULT_GOV_WALT
-	bool "walt"
-	depends on SMP && SCHED_WALT
-	select CPU_FREQ_GOV_WALT
-	select CPU_FREQ_GOV_PERFORMANCE
-	help
-	  Use the 'walt' CPUFreq governor by default.
-
 config CPU_FREQ_DEFAULT_GOV_SCHEDUTIL
 	bool "schedutil"
 	depends on SMP
@@ -254,79 +238,6 @@ config CPU_BOOST
 	  - Migration of important threads from one CPU to another.
 
 	  If in doubt, say N.
-
-config CPU_INPUT_BOOST
-	bool "CPU Input Boost"
-	help
-	  Boosts the CPU on touchscreen and touchpad input.
-
-if CPU_INPUT_BOOST
-
-config INPUT_BOOST_DURATION_MS
-	int "Input boost duration"
-	default "100"
-	help
-	  Input boost duration in milliseconds.
-
-config WAKE_BOOST_DURATION_MS
-	int "Wake boost duration"
-	default "1000"
-	help
-	  Wake boost duration in milliseconds.
-
-config INPUT_BOOST_FREQ_LP
-	int "Low-power cluster boost freq"
-	default "0"
-	help
-	  Input boost frequency for the low-power CPU cluster.
-
-config INPUT_BOOST_FREQ_PERF
-	int "Performance cluster boost freq"
-	default "0"
-	help
-	  Input boost frequency for the performance CPU cluster.
-
-config REMOVE_INPUT_BOOST_FREQ_LP
-	int "Low-power cluster return frequency"
-	default "0"
-	help
-	  This is the frequency the low-power cluster will fallback to once the boost is over.
-
-config REMOVE_INPUT_BOOST_FREQ_PERF
-	int "Performance cluster return frequency"
-	default "0"
-	help
-	  This is the frequency the performance cluster will fallback to once the boost is over.
-
-config MAX_BOOST_FREQ_LP
-	int "Low-power cluster max boost freq"
-	default "0"
-	help
-	  Max boost frequency for the low-power CPU cluster.
-
-config MAX_BOOST_FREQ_PERF
-	int "Performance cluster max boost freq"
-	default "0"
-	help
-	  Max boost frequency for the performance CPU cluster.
-
-endif
-
-config CPU_FREQ_GOV_BLU_SCHEDUTIL
-	bool "'blu_schedutil' cpufreq policy governor"
-	depends on CPU_FREQ && SMP
-	select CPU_FREQ_GOV_ATTR_SET
-	select IRQ_WORK
-	help
-	  Schedutil variant with sqrt utilization mapping (exp_util) and cached-frequency bypass fixes.
-
-config CPU_FREQ_GOV_WALT
-	bool "'walt' cpufreq policy governor"
-	depends on CPU_FREQ && SMP && SCHED_WALT
-	select CPU_FREQ_GOV_ATTR_SET
-	select IRQ_WORK
-	help
-	  WALT-aware schedutil variant using window load (pl/nl) and target_loads.
 
 config CPU_FREQ_GOV_SCHEDUTIL
 	bool "'schedutil' cpufreq policy governor"

@@ -167,19 +167,4 @@ void of_thermal_handle_trip_temp(struct thermal_zone_device *tz,
 { }
 #endif
 
-#ifdef CONFIG_THERMAL_DUMMY
-bool thermal_dummy_temp(int *temp);
-bool thermal_dummy_blocked(void);
-#else
-static inline bool thermal_dummy_temp(int *temp)
-{
-	return false;
-}
-
-static inline bool thermal_dummy_blocked(void)
-{
-	return false;
-}
-#endif
-
 #endif /* __THERMAL_CORE_H__ */

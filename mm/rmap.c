@@ -49,7 +49,6 @@
 #include <linux/pagemap.h>
 #include <linux/swap.h>
 #include <linux/swapops.h>
-#include <linux/mm_inline.h>
 #include <linux/slab.h>
 #include <linux/init.h>
 #include <linux/ksm.h>
@@ -946,15 +945,6 @@ static int page_referenced_one(struct page *page, struct vm_area_struct *vma,
 	}
 
 	if (pte) {
-		struct page_vma_mapped_walk pvmw = {
-			.page = page,
-			.vma = vma,
-			.address = address,
-			.pte = pte,
-			.ptl = ptl,
-		};
-
-
 		if (ptep_clear_flush_young_notify(vma, address, pte)) {
 			/*
 			 * Don't treat a reference through a sequentially read

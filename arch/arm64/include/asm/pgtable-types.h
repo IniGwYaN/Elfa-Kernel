@@ -47,8 +47,6 @@ typedef struct { pudval_t pud; } pud_t;
 #endif
 
 typedef struct { pgdval_t pgd; } pgd_t;
-
-typedef struct { pgdval_t pgd; } p4d_t;
 #define pgd_val(x)	((x).pgd)
 #define __pgd(x)	((pgd_t) { (x) } )
 
