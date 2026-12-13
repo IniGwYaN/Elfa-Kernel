@@ -2005,18 +2005,20 @@ EXPORT_SYMBOL_GPL(thermal_cooling_device_unregister);
 
 void thermal_cdev_update(struct thermal_cooling_device *cdev)
 {
+	struct thermal_instance *instance;
+	unsigned long current_target = 0, min_target = ULONG_MAX;
+
+	mutex_lock(&cdev->lock);
 #ifdef CONFIG_THERMAL_DUMMY
 	if (thermal_dummy_blocked()) {
 		cdev->ops->set_cur_state(cdev, 0);
 		if (cdev->ops->set_min_state)
 			cdev->ops->set_min_state(cdev, 0);
+		cdev->updated = true;
+		mutex_unlock(&cdev->lock);
 		return;
 	}
 #endif
-	struct thermal_instance *instance;
-	unsigned long current_target = 0, min_target = ULONG_MAX;
-
-	mutex_lock(&cdev->lock);
 	/* cooling device is updated*/
 	if (cdev->updated) {
 		mutex_unlock(&cdev->lock);
