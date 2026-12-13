@@ -1435,7 +1435,10 @@ const struct file_operations urandom_fops = {
 #include <linux/sysctl.h>
 
 static int sysctl_random_min_urandom_seed = CRNG_RESEED_INTERVAL / HZ;
-static int sysctl_random_write_wakeup_bits = POOL_READY_BITS;
+static int min_read_thresh = 8, min_write_thresh;
+static int max_read_thresh = POOL_BITS, max_write_thresh = POOL_BITS;
+static int random_read_wakeup_bits = 64;
+static int random_write_wakeup_bits = 896;
 static int sysctl_poolsize = POOL_BITS;
 static u8 sysctl_bootid[UUID_SIZE];
 
@@ -1498,11 +1501,22 @@ struct ctl_table random_table[] = {
 		.proc_handler	= proc_dointvec,
 	},
 	{
-		.procname	= "write_wakeup_threshold",
-		.data		= &sysctl_random_write_wakeup_bits,
+		.procname	= "read_wakeup_threshold",
+		.data		= &random_read_wakeup_bits,
 		.maxlen		= sizeof(int),
 		.mode		= 0644,
-		.proc_handler	= proc_do_rointvec,
+		.proc_handler	= proc_dointvec_minmax,
+		.extra1		= &min_read_thresh,
+		.extra2		= &max_read_thresh,
+	},
+	{
+		.procname	= "write_wakeup_threshold",
+		.data		= &random_write_wakeup_bits,
+		.maxlen		= sizeof(int),
+		.mode		= 0644,
+		.proc_handler	= proc_dointvec_minmax,
+		.extra1		= &min_write_thresh,
+		.extra2		= &max_write_thresh,
 	},
 	{
 		.procname	= "urandom_min_reseed_secs",
