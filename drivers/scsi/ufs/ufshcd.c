@@ -10103,8 +10103,7 @@ static inline void ufshcd_add_sysfs_nodes(struct ufs_hba *hba)
 	ufshcd_add_spm_lvl_sysfs_nodes(hba);
 
 	if (sysfs_create_group(&hba->dev->kobj, &ufshcd_health_attr_group))
-		dev_err(hba->dev, "Failed to create health sysfs group
-");
+		dev_err(hba->dev, "Failed to create health sysfs group\n");
 }
 
 static void __ufshcd_shutdown_clkscaling(struct ufs_hba *hba)
