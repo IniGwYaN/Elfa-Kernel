@@ -1,4 +1,10 @@
 #
+
+config FORCE_FAST_CHARGE
+	bool "Force fast charge"
+	default y
+	help
+	  Force USB charger to charge at 900mA in SDP mode when enabled.
 # Misc strange devices
 #
 
