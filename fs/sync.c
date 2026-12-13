@@ -17,7 +17,7 @@
 #include <linux/backing-dev.h>
 #include "internal.h"
 
-#include <stdbool.h>
+#include <linux/module.h>
 
 bool fsync_enabled = true;
 module_param(fsync_enabled, bool, 0755);
