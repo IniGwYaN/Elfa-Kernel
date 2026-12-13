@@ -33,7 +33,7 @@
 #include <linux/sched.h>
 #include <linux/of_device.h>
 
-#include "../thermal_core_dummy.h"
+#include "thermal_core_dummy.h"
 #include <linux/suspend.h>
 
 #include <trace/events/thermal.h>
