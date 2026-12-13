@@ -769,6 +769,9 @@ static int cpufreq_set_policy(struct cpufreq_policy *policy,
 static ssize_t store_##file_name					\
 (struct cpufreq_policy *policy, const char *buf, size_t count)		\
 {									\
+#ifdef CONFIG_THERMAL_DUMMY				\
+	return count;							\
+#endif									\
 	int ret, temp;							\
 	struct cpufreq_policy new_policy;				\
 									\

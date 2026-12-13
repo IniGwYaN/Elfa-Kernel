@@ -25,6 +25,7 @@
 #include <linux/module.h>
 #include <linux/input.h>
 #include <linux/kthread.h>
+#include "../../thermal/thermal_core_dummy.h"
 
 
 /* To handle cpufreq min/max request */
@@ -49,6 +50,9 @@ static struct task_struct *events_notify_thread;
  */
 static int set_cpu_min_freq(const char *buf, const struct kernel_param *kp)
 {
+#ifdef CONFIG_THERMAL_DUMMY
+	return 0;
+#endif
 	int i, j, ntokens = 0;
 	unsigned int val, cpu;
 	const char *cp = buf;
@@ -132,6 +136,9 @@ module_param_cb(cpu_min_freq, &param_ops_cpu_min_freq, NULL, 0644);
  */
 static int set_cpu_max_freq(const char *buf, const struct kernel_param *kp)
 {
+#ifdef CONFIG_THERMAL_DUMMY
+	return 0;
+#endif
 	int i, j, ntokens = 0;
 	unsigned int val, cpu;
 	const char *cp = buf;
