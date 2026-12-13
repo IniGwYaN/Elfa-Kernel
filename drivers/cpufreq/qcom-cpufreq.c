@@ -29,6 +29,7 @@
 #include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/cpu_cooling.h>
+#include "../thermal/thermal_core_dummy.h"
 #include <trace/events/power.h>
 
 static DEFINE_MUTEX(l2bw_lock);
@@ -313,6 +314,9 @@ static struct freq_attr *msm_freq_attr[] = {
 
 static void msm_cpufreq_ready(struct cpufreq_policy *policy)
 {
+#ifdef CONFIG_THERMAL_DUMMY
+	return;
+#endif
 	struct device_node *np, *lmh_node;
 	unsigned int cpu = 0;
 

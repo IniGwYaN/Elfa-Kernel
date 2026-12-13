@@ -2512,7 +2512,11 @@ static inline unsigned int cluster_max_freq(struct sched_cluster *cluster)
 	 * voting. So struct cluster saves both and return min() for current
 	 * cluster fmax.
 	 */
+#ifdef CONFIG_THERMAL_DUMMY
+	return cluster->max_freq;
+#else
 	return min(cluster->max_mitigated_freq, cluster->max_freq);
+#endif
 }
 
 static inline unsigned int cpu_max_freq(int cpu)
