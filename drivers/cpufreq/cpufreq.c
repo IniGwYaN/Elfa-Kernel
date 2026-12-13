@@ -830,26 +830,6 @@ static ssize_t show_scaling_governor(struct cpufreq_policy *policy, char *buf)
 static ssize_t store_scaling_governor(struct cpufreq_policy *policy,
 					const char *buf, size_t count)
 {
-#ifdef CONFIG_THERMAL_DUMMY
-#ifdef CONFIG_CPU_FREQ_DEFAULT_GOV_WALT
-	if (strncmp(buf, "walt", 4))
-#elif defined(CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL)
-	if (strncmp(buf, "schedutil", 9))
-#elif defined(CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE)
-	if (strncmp(buf, "performance", 11))
-#elif defined(CONFIG_CPU_FREQ_DEFAULT_GOV_USERSPACE)
-	if (strncmp(buf, "userspace", 9))
-#elif defined(CONFIG_CPU_FREQ_DEFAULT_GOV_ONDEMAND)
-	if (strncmp(buf, "ondemand", 8))
-#elif defined(CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE)
-	if (strncmp(buf, "conservative", 12))
-#elif defined(CONFIG_CPU_FREQ_DEFAULT_GOV_POWERSAVE)
-	if (strncmp(buf, "powersave", 9))
-#elif defined(CONFIG_CPU_FREQ_DEFAULT_GOV_INTERACTIVE)
-	if (strncmp(buf, "interactive", 11))
-#endif
-		return count;
-#endif
 	int ret;
 	char	str_governor[16];
 	struct cpufreq_policy new_policy;
