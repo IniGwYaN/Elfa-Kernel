@@ -12,49 +12,51 @@ permissions:
   contents: write
 
 jobs:
-  build-dynamic:
+  build-all:
+    name: ${{ matrix.variant }} / ${{ matrix.profile }}
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [dynamic, nse, default]
+        profile: [gpu710, gpu804, gpu824, gpu834, gpu844]
     uses: ./.github/workflows/lto-test.yml
     with:
-      variant: dynamic
-      mode: full
-    secrets: inherit
-
-  build-nse:
-    uses: ./.github/workflows/lto-test.yml
-    with:
-      variant: nse
-      mode: full
-    secrets: inherit
-
-  build-default:
-    uses: ./.github/workflows/lto-test.yml
-    with:
-      variant: default
+      variant: ${{ matrix.variant }}
+      profile: ${{ matrix.profile }}
+      artifact-name: ${{ matrix.profile }}
       mode: full
     secrets: inherit
 
   publish:
     name: Publish GitHub Release
-    needs: [build-dynamic, build-nse, build-default]
+    needs: [build-all]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Build source archive (exact tag commit)
+        shell: bash
+        run: |
+          SHA="${{ github.sha }}"
+          SHORT=$(printf '%s' "$SHA" | cut -c1-7)
+          TAG="${{ inputs.tag || format('v{0}', github.run_number) }}"
+          mkdir -p release-assets
+          git archive --format=zip --output="release-assets/Elfa-${TAG}-source-${SHORT}.zip" "$SHA"
+          echo "SOURCE_ZIP=release-assets/Elfa-${TAG}-source-${SHORT}.zip" >> $GITHUB_ENV
+          echo "RELEASE_TAG=$TAG" >> $GITHUB_ENV
       - uses: actions/download-artifact@v4
         with:
-          run_id: ${{ needs.build-dynamic.outputs.run_id }}
-          path: artifacts/dynamic
-      - uses: actions/download-artifact@v4
-        with:
-          run_id: ${{ needs.build-nse.outputs.run_id }}
-          path: artifacts/nse
-      - uses: actions/download-artifact@v4
-        with:
-          run_id: ${{ needs.build-default.outputs.run_id }}
-          path: artifacts/default
+          pattern: "gpu*"
+          path: artifacts
+          merge-multiple: true
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag || format('v{0}', github.run_number) }}
-          name: Elfa build ${{ github.run_number }} (semua varian)
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Elfa ${{ env.RELEASE_TAG }} (semua varian)
           body: |
-            Build akhir multi-varian (dynamic, nse, default).
-          files: artifacts/**/*.zip
+            1 run: 3 fstab (dynamic/nse/default) x 5 GPU (710 stabil, 804, 824, 834 borderline, 844 lotere).
+            Semua profil GPU: idle 124 MHz + UV 1 corner (frekuensi atas tetap).
+            Source zip = commit persis tag ini.
+          files: |
+            artifacts/*.zip
+            ${{ env.SOURCE_ZIP }}

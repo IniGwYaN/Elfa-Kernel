@@ -7,6 +7,7 @@ runs:
         if: env.PACK_METHOD == 'AnyKernel3'
         uses: actions/upload-artifact@v7
         with:
+          name: ${{ env.ARTIFACT_NAME || 'kernel' }}
           path: |
             device_kernel/${{ env.PACK_NAME }}
           archive: false
@@ -15,6 +16,7 @@ runs:
         if: env.PACK_METHOD == 'MKBOOTIMG'
         uses: actions/upload-artifact@v7
         with:
+          name: ${{ env.ARTIFACT_NAME || 'kernel' }}
           path: |
             ${{ env.PACK_NAME }}
           archive: false

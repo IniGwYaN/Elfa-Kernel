@@ -46,6 +46,14 @@ on:
 
         default: ''
 
+      artifact-name:
+
+        type: string
+
+        required: false
+
+        default: ''
+
       mode:
 
         type: string
@@ -177,6 +185,8 @@ jobs:
       MODE: ${{ inputs.mode }}
 
       PROFILE: ${{ inputs.profile }}
+
+      ARTIFACT_NAME: ${{ inputs.artifact-name }}
 
     steps:
 
@@ -473,7 +483,11 @@ jobs:
 
         run: |
 
-          echo "ROM_TEXT=${{ env.ROM_TEXT }}-${{ env.VARIANT }}" >> $GITHUB_ENV
+          if [ -n "${{ env.ARTIFACT_NAME }}" ]; then
+            echo "ROM_TEXT=${{ env.ROM_TEXT }}-${{ env.VARIANT }}-${{ env.ARTIFACT_NAME }}" >> $GITHUB_ENV
+          else
+            echo "ROM_TEXT=${{ env.ROM_TEXT }}-${{ env.VARIANT }}" >> $GITHUB_ENV
+          fi
 
       - name: Pack Process
 
