@@ -21,8 +21,8 @@ def once(t, old, new, label):
     return t.replace(old, new)
 
 def gpucc(t):
-    t = once(t, 'F(180000000, P_CRC_DIV,  1, 0, 0),\n\tF(257000000, P_CRC_DIV,  1, 0, 0),',
-             'F(124000000, P_CRC_DIV,  2, 0, 0),\n\tF(180000000, P_CRC_DIV,  1, 0, 0),', 'gpucc idle F')
+    t = once(t, 'ftbl_gpu_cc_gx_gfx3d_clk_src_sdm845_v2[] = {\n\tF(180000000, P_CRC_DIV,  1, 0, 0),\n',
+             'ftbl_gpu_cc_gx_gfx3d_clk_src_sdm845_v2[] = {\n\tF(124000000, P_CRC_DIV,  2, 0, 0),\n\tF(180000000, P_CRC_DIV,  1, 0, 0),\n', 'gpucc idle F')
     if OC_DESC:
         add = ''.join(f'\tF({s*1000000}, P_CRC_DIV,  1, 0, 0),\n' for s in sorted(OC_DESC))
         t = once(t, '\tF(710000000, P_CRC_DIV,  1, 0, 0),\n',
@@ -49,10 +49,14 @@ def dtsi(t):
         mm = re.search(r'gpu-freq = <(\d+)>', b)
         return int(mm.group(1))
     byf = {freq(b): b for b in lvl}
-    stock = [byf[f] for f in (710000000, 675000000, 596000000, 520000000, 414000000, 342000000)]
+    stock = [byf[f] for f in (710000000, 675000000, 596000000, 520000000, 414000000, 342000000, 257000000)]
     # OC levels: clone @0 block, swap freq only (bus 12/12/12)
     ocs = [re.sub(r'gpu-freq = <\d+>', f'gpu-freq = <{s*1000000}>', byf[710000000]) for s in OC_DESC]
+    # idle 124: clone 257 block, freq 124, bus 2/1/3 (Chimera 180 style); 257 kept above it
     idle = re.sub(r'gpu-freq = <\d+>', 'gpu-freq = <124000000>', byf[257000000])
+    idle = re.sub(r'bus-freq = <\d+>', 'bus-freq = <2>', idle)
+    idle = re.sub(r'bus-min = <\d+>', 'bus-min = <1>', idle)
+    idle = re.sub(r'bus-max = <\d+>', 'bus-max = <3>', idle)
     seq = ocs + stock + [idle, byf[0]]
     out = []
     for i, b in enumerate(seq):
@@ -62,7 +66,7 @@ def dtsi(t):
     head = blk[:blk.index('\t\tqcom,gpu-pwrlevel@0')]
     t = t[:m.start(1)] + head + '\n'.join(out) + t[m.end(1):]
     t = once(t, 'qcom,initial-pwrlevel = <6>;',
-             f'qcom,initial-pwrlevel = <{len(seq)-2}>;', 'initial-pwrlevel')
+             f'qcom,initial-pwrlevel = <{len(ocs)+6}>;', 'initial-pwrlevel')
     return t
 
 patch('drivers/clk/qcom/gpucc-sdm845.c', gpucc)
