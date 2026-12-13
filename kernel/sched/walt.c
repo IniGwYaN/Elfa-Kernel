@@ -143,7 +143,7 @@ unsigned int __read_mostly walt_disabled = 0;
 
 __read_mostly unsigned int sysctl_sched_cpu_high_irqload = (10 * NSEC_PER_MSEC);
 
-unsigned int sysctl_sched_walt_rotate_big_tasks;
+unsigned int sysctl_sched_walt_rotate_big_tasks = 1;
 unsigned int walt_rotation_enabled;
 
 /*
@@ -2573,16 +2573,16 @@ unsigned int __read_mostly sysctl_sched_freq_aggregate_threshold_pct;
  * Task groups whose aggregate demand on a cpu is more than
  * sched_group_upmigrate need to be up-migrated if possible.
  */
-unsigned int __read_mostly sched_group_upmigrate = 20000000;
-unsigned int __read_mostly sysctl_sched_group_upmigrate_pct = 100;
+unsigned int __read_mostly sched_group_upmigrate = (20000000 * 42 / 100);
+unsigned int __read_mostly sysctl_sched_group_upmigrate_pct = 42;
 
 /*
  * Task groups, once up-migrated, will need to drop their aggregate
  * demand to less than sched_group_downmigrate before they are "down"
  * migrated.
  */
-unsigned int __read_mostly sched_group_downmigrate = 19000000;
-unsigned int __read_mostly sysctl_sched_group_downmigrate_pct = 95;
+unsigned int __read_mostly sched_group_downmigrate = (20000000 * 12 / 100);
+unsigned int __read_mostly sysctl_sched_group_downmigrate_pct = 12;
 
 static int
 group_will_fit(struct sched_cluster *cluster, struct related_thread_group *grp,
