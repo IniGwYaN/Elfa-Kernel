@@ -3557,7 +3557,7 @@
 				gpu_trip0: gpu-trip0 {
 					temperature = <95000>;
 					hysteresis = <0>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 			cooling-maps {
@@ -3578,7 +3578,7 @@
 				silver-trip {
 					temperature = <120000>;
 					hysteresis = <0>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 		};
@@ -3592,7 +3592,7 @@
 				gold-trip {
 					temperature = <120000>;
 					hysteresis = <0>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 		};
@@ -3607,7 +3607,7 @@
 				pop_trip: pop-trip {
 					temperature = <95000>;
 					hysteresis = <0>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 			cooling-maps {
@@ -3648,7 +3648,7 @@
 				emerg_config0: emerg-config0 {
 					temperature = <110000>;
 					hysteresis = <10000>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 			cooling-maps {
@@ -3671,7 +3671,7 @@
 				emerg_config1: emerg-config1 {
 					temperature = <110000>;
 					hysteresis = <10000>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 			cooling-maps {
@@ -3694,7 +3694,7 @@
 				emerg_config2: emerg-config2 {
 					temperature = <110000>;
 					hysteresis = <10000>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 			cooling-maps {
@@ -3717,7 +3717,7 @@
 				emerg_config3: emerg-config3 {
 					temperature = <110000>;
 					hysteresis = <10000>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 			cooling-maps {
@@ -3740,7 +3740,7 @@
 				emerg_config4: emerg-config4 {
 					temperature = <110000>;
 					hysteresis = <10000>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 			cooling-maps {
@@ -3763,7 +3763,7 @@
 				emerg_config5: emerg-config5 {
 					temperature = <110000>;
 					hysteresis = <10000>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 			cooling-maps {
@@ -3786,7 +3786,7 @@
 				emerg_config6: emerg-config6 {
 					temperature = <110000>;
 					hysteresis = <10000>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 			cooling-maps {
@@ -3809,7 +3809,7 @@
 				emerg_config7: emerg-config7 {
 					temperature = <110000>;
 					hysteresis = <10000>;
-					type = "passive";
+					type = "disabled";
 				};
 			};
 			cooling-maps {
