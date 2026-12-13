@@ -32,6 +32,8 @@
 #include <linux/cpu_cooling.h>
 #include <linux/sched.h>
 #include <linux/of_device.h>
+
+#include "../thermal_core_dummy.h"
 #include <linux/suspend.h>
 
 #include <trace/events/thermal.h>
@@ -720,6 +722,9 @@ static int cpufreq_get_cur_state(struct thermal_cooling_device *cdev,
 static int cpufreq_set_cur_state(struct thermal_cooling_device *cdev,
 				 unsigned long state)
 {
+	if (thermal_dummy_blocked())
+		return 0;
+
 	struct cpufreq_cooling_device *cpufreq_device = cdev->devdata;
 	unsigned int cpu = cpumask_any(&cpufreq_device->allowed_cpus);
 	struct cpumask policy_online_cpus;

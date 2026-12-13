@@ -37,6 +37,7 @@
 #include <soc/qcom/scm.h>
 
 #include "../thermal_core.h"
+#include "../thermal_core_dummy.h"
 #include "lmh_dbg.h"
 
 #define CREATE_TRACE_POINTS
@@ -142,6 +143,11 @@ static int limits_dcvs_get_freq_limits(uint32_t cpu, unsigned long *max_freq,
 
 static unsigned long limits_mitigation_notify(struct limits_dcvs_hw *hw)
 {
+	if (thermal_dummy_blocked()) {
+		hw->hw_freq_limit = UINT_MAX;
+		return UINT_MAX;
+	}
+
 	uint32_t val = 0;
 	unsigned int i;
 	struct device *cpu_dev = NULL;
@@ -293,6 +299,9 @@ static int lmh_get_temp(void *data, int *val)
 
 static int lmh_set_trips(void *data, int low, int high)
 {
+	if (thermal_dummy_blocked())
+		return 0;
+
 	struct limits_dcvs_hw *hw = (struct limits_dcvs_hw *)data;
 	int ret = 0;
 
