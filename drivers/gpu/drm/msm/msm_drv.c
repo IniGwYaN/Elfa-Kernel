@@ -59,7 +59,7 @@
 #define MSM_VERSION_PATCHLEVEL	0
 
 atomic_t resume_pending;
-wait_queue_head_t resume_wait_q;
+wait_queue_head_t resume_wait_q = __WAIT_QUEUE_HEAD_INITIALIZER(resume_wait_q);
 
 static DEFINE_MUTEX(msm_release_lock);
 
