@@ -26,6 +26,16 @@ on:
 
         default: full
 
+      profile:
+
+        type: string
+
+        required: false
+
+        default: ''
+
+        description: Folder variants untuk GPU/UV (kosong = stok)
+
   workflow_call:
 
     inputs:
