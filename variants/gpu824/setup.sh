@@ -1,13 +1,15 @@
 #!/bin/bash
-# variant profile gpu824: NGK-style tables (drop 520/675), top 824MHz, idle 124MHz, UV rate_max up 1 step
+# variant profile gpu824: Chimera mapping, Elfa top 824000000MHz, idle 124MHz below 257, voltage follows corner table (no extra UV shift)
 set -euo pipefail
 cd "$GITHUB_WORKSPACE/device_kernel"
 python3 - <<'PYEOF'
 import re, sys
 TOP = 824000000
-DTSI_DESC = [824000000, 787000000, 710000000, 596000000, 414000000, 342000000, 257000000, 124000000]
-CLK_ASC = [124000000, 257000000, 342000000, 414000000, 596000000, 710000000, 787000000, 824000000]
-RM = {'MIN':124000000, 'LOWER':257000000, 'LOW':342000000, 'LOW_L1':414000000, 'NOMINAL':596000000, 'NOMINAL_L1':710000000, 'HIGH':787000000, 'HIGH_L1':824000000}
+DTSI_DESC = [824000000, 787000000, 710000000, 596000000, 520000000, 414000000, 342000000, 257000000, 124000000]
+BUS = {824000000: (12, 12, 12), 787000000: (12, 12, 12), 710000000: (11, 10, 12), 596000000: (8, 7, 9), 520000000: (7, 6, 9), 414000000: (6, 5, 8), 342000000: (6, 5, 7), 257000000: (4, 3, 5), 124000000: (2, 1, 3)}
+CLK_ASC = [124000000, 257000000, 342000000, 414000000, 520000000, 596000000, 710000000, 787000000, 824000000]
+RM = {'MIN': 257000000, 'LOWER': 342000000, 'LOW': 414000000, 'LOW_L1': 520000000, 'NOMINAL': 596000000, 'NOMINAL_L1': 596000000, 'HIGH': 787000000, 'HIGH_L1': 824000000}
+INIT_IDX = 7
 
 def patch(path, fn):
     raw = open(path, 'rb').read()
@@ -31,38 +33,45 @@ def gpucc(t):
     t2, n = re.subn(r'(ftbl_gpu_cc_gx_gfx3d_clk_src_sdm845_v2\[\] = \{).*?\n\t\{ \}\n\};', lambda m: m.group(1) + body, t, count=1, flags=re.S)
     assert n == 1, f'F block sub={n}'
     t = t2
-    m = re.match(r'.*?(static void gpu_cc_gfx_sdm845_fixup_sdm845v2\(void\)\n\{.*?^\})', t, re.S | re.M)
+    m = re.search(r'static void gpu_cc_gfx_sdm845_fixup_sdm845v2\(void\)\n\{.*?^\}', t, re.S | re.M)
     assert m, 'v2 fixup fn not found'
-    blk = m.group(1)
+    blk = m.group(0)
     for lvl, nv in RM.items():
         pat = r'(rate_max\[VDD_GX_' + lvl + r'\]\s*=\s*)\d+'
         nb, n = re.subn(pat, r'\g<1>' + str(nv), blk)
         assert n == 1, f'rate_max {lvl} sub={n}'
         blk = nb
-    return t[:m.start(1)] + blk + t[m.end(1):]
+    return t[:m.start()] + blk + t[m.end():]
+
+def spawn_block(src, freq, bus):
+    b = src
+    b = re.sub(r'reg = <\d+>', 'reg = <0>', b)
+    b = re.sub(r'qcom,gpu-freq = <\d+>', f'qcom,gpu-freq = <{freq}>', b)
+    b = re.sub(r'qcom,bus-freq = <\d+>', f'qcom,bus-freq = <{bus[0]}>', b)
+    b = re.sub(r'qcom,bus-min = <\d+>', f'qcom,bus-min = <{bus[1]}>', b)
+    b = re.sub(r'qcom,bus-max = <\d+>', f'qcom,bus-max = <{bus[2]}>', b)
+    return b
 
 def dtsi(t):
-    m = re.match(r'.*?(qcom,gpu-pwrlevels \{.*?qcom,gpu-pwrlevel@7 \{.*?\};)', t, re.S)
+    m = re.search(r'^\tqcom,gpu-pwrlevels \{.*?^\t\};', t, re.S | re.M)
     assert m, 'gpu-pwrlevels block not found'
-    blk = m.group(1)
-    lvl = re.findall(r'\t\tqcom,gpu-pwrlevel@\d+ \{.*?\};', blk, re.S)
+    blk = m.group(0)
+    lvl = re.findall(r'\t\tqcom,gpu-pwrlevel@\d+ \{.*?\n\t\t\};', blk, re.S)
     assert len(lvl) == 8, f'pwrlevel count {len(lvl)}'
     def freq(b):
         mm = re.search(r'gpu-freq = <(\d+)>', b)
+        assert mm, 'gpu-freq missing in block'
         return int(mm.group(1))
     byf = {freq(b): b for b in lvl}
     seq = []
     for f in DTSI_DESC:
-        if f == 124000000:
-            b = re.sub(r'gpu-freq = <\d+>', 'gpu-freq = <124000000>', byf[257000000])
-            b = re.sub(r'bus-freq = <\d+>', 'bus-freq = <2>', b)
-            b = re.sub(r'bus-min = <\d+>', 'bus-min = <1>', b)
-            b = re.sub(r'bus-max = <\d+>', 'bus-max = <3>', b)
-            seq.append(b)
-        elif f in byf:
-            seq.append(byf[f])
+        bus = BUS[f]
+        if f in byf:
+            seq.append(spawn_block(byf[f], f, bus))
+        elif f == 124000000:
+            seq.append(spawn_block(byf[257000000], f, bus))
         else:
-            seq.append(re.sub(r'gpu-freq = <\d+>', f'gpu-freq = <{f}>', byf[710000000]))
+            seq.append(spawn_block(byf[710000000], f, bus))
     seq.append(byf[0])
     out = []
     for i, b in enumerate(seq):
@@ -70,9 +79,9 @@ def dtsi(t):
         b = re.sub(r'reg = <\d+>', f'reg = <{i}>', b)
         out.append(b)
     head = blk[:blk.index('\t\tqcom,gpu-pwrlevel@0')]
-    t = t[:m.start(1)] + head + '\n'.join(out) + t[m.end(1):]
+    t = t[:m.start()] + head + '\n'.join(out) + '\n\t};' + t[m.end():]
     t = once(t, 'qcom,initial-pwrlevel = <6>;',
-             f'qcom,initial-pwrlevel = <{len(DTSI_DESC)-1}>;', 'initial-pwrlevel')
+             f'qcom,initial-pwrlevel = <{INIT_IDX}>;', 'initial-pwrlevel')
     return t
 
 patch('drivers/clk/qcom/gpucc-sdm845.c', gpucc)
