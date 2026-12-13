@@ -935,6 +935,14 @@ static void ufshcd_print_host_state(struct ufs_hba *hba)
 		return;
 
 	dev_err(hba->dev, "UFS Host state=%d\n", hba->ufshcd_state);
+	dev_err(hba->dev, " pre_eol_info = 0x%x\n",
+		hba->dev_info.pre_eol_info);
+	dev_err(hba->dev, " LifeTimeA = 0x%x\n",
+		hba->dev_info.lifetime_a);
+	dev_err(hba->dev, " LifeTimeB = 0x%x\n",
+		hba->dev_info.lifetime_b);
+	dev_err(hba->dev, " LifeTimeC = %u\n",
+		hba->dev_info.lifetime_c);
 	dev_err(hba->dev, "lrb in use=0x%lx, outstanding reqs=0x%lx tasks=0x%lx\n",
 		hba->lrb_in_use, hba->outstanding_reqs, hba->outstanding_tasks);
 	dev_err(hba->dev, "saved_err=0x%x, saved_uic_err=0x%x, saved_ce_err=0x%x\n",
@@ -5453,6 +5461,69 @@ static inline void ufshcd_get_lu_power_on_wp_status(struct ufs_hba *hba,
 	}
 }
 
+static u32 health_get_bytes(u8 *desc_buf, int bytes, int len)
+{
+	u32 value = 0;
+
+	switch (len) {
+	case 1:
+		value = desc_buf[bytes];
+		break;
+	case 2:
+		value = desc_buf[bytes] << 8;
+		value += desc_buf[bytes + 1];
+		break;
+	case 4:
+		value = desc_buf[bytes] << 24;
+		value += desc_buf[bytes + 1] << 16;
+		value += desc_buf[bytes + 2] << 8;
+		value += desc_buf[bytes + 3];
+		break;
+	}
+	return value;
+}
+
+static int ufshcd_update_health(struct ufs_hba *hba)
+{
+	int buff_len = QUERY_DESC_HEALTH_DEF_SIZE;
+	u8 desc_buf[QUERY_DESC_HEALTH_DEF_SIZE];
+	int err = 0;
+
+	pm_runtime_get_sync(hba->dev);
+	err = ufshcd_read_desc_param(hba, QUERY_DESC_IDN_HEALTH,
+				0, 0, desc_buf, buff_len);
+	pm_runtime_mark_last_busy(hba->dev);
+	pm_runtime_put_noidle(hba->dev);
+
+	if (err) {
+		dev_err(hba->dev, "%s: Failed to get health descriptor, err = %d",
+			__func__, err);
+	} else {
+		hba->dev_info.pre_eol_info =
+			(u8)desc_buf[UFSHCD_HEALTH_EOL_OFFSET];
+		hba->dev_info.lifetime_a =
+			(u8)desc_buf[UFSHCD_HEALTH_LIFEA_OFFSET];
+		hba->dev_info.lifetime_b =
+			(u8)desc_buf[UFSHCD_HEALTH_LIFEB_OFFSET];
+		hba->dev_info.lifetime_c =
+			(u8)desc_buf[UFSHCD_HEALTH_LIFEC_OFFSET];
+		if (!hba->dev_info.lifetime_c) {
+			u32 erase = health_get_bytes(desc_buf,
+					UFSHCD_HEALTH_ERASE_OFFSET, 2);
+			if (erase)
+				hba->dev_info.lifetime_c =
+					erase * 100 / UFSHCD_DEFAULT_PE_CYCLE;
+			if (!erase && !strncmp(hba->sdev_ufs_device->model,
+					"KLUDG4U1FB-B0C1", 15))
+				hba->dev_info.lifetime_c =
+					health_get_bytes(desc_buf,
+					UFSHCD_HEALTH_LIFEB_OFFSET, 1);
+		}
+		hba->dev_info.health_cached_time = ktime_get();
+	}
+	return err;
+}
+
 /**
  * ufshcd_slave_alloc - handle initial SCSI device configurations
  * @sdev: pointer to SCSI device
@@ -5480,6 +5551,8 @@ static int ufshcd_slave_alloc(struct scsi_device *sdev)
 	ufshcd_set_queue_depth(sdev);
 
 	ufshcd_get_lu_power_on_wp_status(hba, sdev);
+
+	ufshcd_update_health(hba);
 
 	return 0;
 }
@@ -9927,58 +10000,111 @@ static void ufshcd_add_spm_lvl_sysfs_nodes(struct ufs_hba *hba)
 		dev_err(hba->dev, "Failed to create sysfs for spm_lvl\n");
 }
 
-static u32 ufshcd_health_be32(const u8 *p)
-{
-	return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
+struct health_attr {
+	struct device_attribute attr;
+	int bytes;
+	int len;
+};
 
-static ssize_t ufshcd_health_desc_show(struct device *dev,
-		struct device_attribute *attr, char *buf)
+#define ONE_DAY_MS (24 * 60 * 60 * 1000)
+
+static ssize_t health_attr_show(struct device *dev,
+				struct device_attribute *_attr, char *buf)
 {
+	struct health_attr *attr = (struct health_attr *)_attr;
 	struct ufs_hba *hba = dev_get_drvdata(dev);
-	u8 desc_buf[QUERY_DESC_HEALTH_DEF_SIZE];
-	int ret;
-	int len = 0;
+	int buff_len = hba->desc_size.health_desc;
+	u8 desc_buf[hba->desc_size.health_desc];
+	ktime_t entry_time = ktime_get();
+	u32 value;
+	int err;
 
-	memset(desc_buf, 0, sizeof(desc_buf));
-	ret = ufshcd_read_desc(hba, QUERY_DESC_IDN_HEALTH, 0, desc_buf,
-			       sizeof(desc_buf));
-	if (ret) {
-		dev_err(hba->dev, "%s: failed to read health descriptor, err %d\n",
-			__func__, ret);
-		return ret;
+	if (ufshcd_is_shutdown_ongoing(hba) || ufshcd_eh_in_progress(hba))
+		return -EBUSY;
+
+	if (attr->bytes != UFSHCD_HEALTH_LIFEA_OFFSET &&
+		attr->bytes != UFSHCD_HEALTH_LIFEB_OFFSET &&
+		attr->bytes != UFSHCD_HEALTH_LIFEC_OFFSET &&
+		attr->bytes != UFSHCD_HEALTH_EOL_OFFSET) {
+		pm_runtime_get_sync(hba->dev);
+		err = ufshcd_read_desc(hba, QUERY_DESC_IDN_HEALTH, 0,
+						desc_buf, buff_len);
+		pm_runtime_mark_last_busy(hba->dev);
+		pm_runtime_put_noidle(hba->dev);
+
+		value = health_get_bytes(desc_buf, attr->bytes, attr->len);
+	} else {
+		if (ktime_ms_delta(entry_time, hba->dev_info.health_cached_time)
+			> ONE_DAY_MS)
+			ufshcd_update_health(hba);
+
+		switch (attr->bytes) {
+		case UFSHCD_HEALTH_EOL_OFFSET:
+			value = hba->dev_info.pre_eol_info;
+			break;
+		case UFSHCD_HEALTH_LIFEA_OFFSET:
+			value = hba->dev_info.lifetime_a;
+			break;
+		case UFSHCD_HEALTH_LIFEB_OFFSET:
+			value = hba->dev_info.lifetime_b;
+			break;
+		case UFSHCD_HEALTH_LIFEC_OFFSET:
+			value = hba->dev_info.lifetime_c > 100 ?
+						100 : hba->dev_info.lifetime_c;
+			break;
+		}
 	}
 
-	len += snprintf(buf + len, PAGE_SIZE - len,
-			"pre_eol_info: 0x%02x\n"
-			"avg_gb_erased: %u\n"
-			"avg_gb_written: %u\n"
-			"life_time_a: 0x%02x\n"
-			"life_time_b: 0x%02x\n",
-			desc_buf[HEALTH_DESC_PARAM_PRE_EOL_INFO],
-			ufshcd_health_be32(&desc_buf[HEALTH_DESC_PARAM_AVG_GB_ERASED]),
-			ufshcd_health_be32(&desc_buf[HEALTH_DESC_PARAM_AVG_GB_WRITTEN]),
-			desc_buf[HEALTH_DESC_PARAM_LIFE_TIME_A],
-			desc_buf[HEALTH_DESC_PARAM_LIFE_TIME_B]);
-	return len;
+	return scnprintf(buf, PAGE_SIZE, "0x%02x\n", value);
 }
 
-static void ufshcd_add_health_desc_sysfs_nodes(struct ufs_hba *hba)
-{
-	hba->dev_health_attr.show = ufshcd_health_desc_show;
-	hba->dev_health_attr.store = NULL;
-	sysfs_attr_init(&hba->dev_health_attr.attr);
-	hba->dev_health_attr.attr.name = "health_descriptor";
-	hba->dev_health_attr.attr.mode = S_IRUGO;
-	if (device_create_file(hba->dev, &hba->dev_health_attr))
-		dev_err(hba->dev, "Failed to create sysfs for health_descriptor\n");
+#define HEALTH_ATTR_RO(_name, _bytes, _len)				\
+static struct health_attr ufs_health_##_name = {			\
+	.attr = {							\
+		.attr = {						\
+			.name = __stringify(_name),			\
+			.mode = 0444					\
+		},							\
+		.show = health_attr_show,				\
+	},								\
+	.bytes = _bytes,						\
+	.len = _len,							\
 }
+
+HEALTH_ATTR_RO(length, UFSHCD_HEALTH_LEN_OFFSET, 1);
+HEALTH_ATTR_RO(type, UFSHCD_HEALTH_TYPE_OFFSET, 1);
+HEALTH_ATTR_RO(eol, UFSHCD_HEALTH_EOL_OFFSET, 1);
+HEALTH_ATTR_RO(lifetimeA, UFSHCD_HEALTH_LIFEA_OFFSET, 1);
+HEALTH_ATTR_RO(lifetimeB, UFSHCD_HEALTH_LIFEB_OFFSET, 1);
+HEALTH_ATTR_RO(lifetimeC, UFSHCD_HEALTH_LIFEC_OFFSET, 1);
+HEALTH_ATTR_RO(erasecount, UFSHCD_HEALTH_ERASE_OFFSET, 2);
+HEALTH_ATTR_RO(totalwrite, UFSHCD_HEALTH_WRITE_OFFSET, 4);
+
+static struct attribute *ufshcd_health_attrs[] = {
+	&ufs_health_length.attr.attr,
+	&ufs_health_type.attr.attr,
+	&ufs_health_eol.attr.attr,
+	&ufs_health_lifetimeA.attr.attr,
+	&ufs_health_lifetimeB.attr.attr,
+	&ufs_health_lifetimeC.attr.attr,
+	&ufs_health_erasecount.attr.attr,
+	&ufs_health_totalwrite.attr.attr,
+	NULL
+};
+
+static const struct attribute_group ufshcd_health_attr_group = {
+	.name = "health",
+	.attrs = ufshcd_health_attrs,
+};
 
 static inline void ufshcd_add_sysfs_nodes(struct ufs_hba *hba)
 {
 	ufshcd_add_rpm_lvl_sysfs_nodes(hba);
 	ufshcd_add_spm_lvl_sysfs_nodes(hba);
-	ufshcd_add_health_desc_sysfs_nodes(hba);
+
+	if (sysfs_create_group(&hba->dev->kobj, &ufshcd_health_attr_group))
+		dev_err(hba->dev, "Failed to create health sysfs group
+");
 }
 
 static void __ufshcd_shutdown_clkscaling(struct ufs_hba *hba)

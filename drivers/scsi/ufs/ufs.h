@@ -37,6 +37,7 @@
 #define _UFS_H
 
 #include <linux/mutex.h>
+#include <linux/ktime.h>
 #include <linux/types.h>
 #include <scsi/ufs/ufs.h>
 
@@ -143,6 +144,8 @@ enum {
 	UPIU_QUERY_FUNC_STANDARD_WRITE_REQUEST          = 0x81,
 };
 
+#define UFSHCD_DEFAULT_PE_CYCLE		3000
+
 enum desc_header_offset {
 	QUERY_DESC_LENGTH_OFFSET	= 0x00,
 	QUERY_DESC_DESC_TYPE_OFFSET	= 0x01,
@@ -158,14 +161,15 @@ enum ufs_desc_def_size {
 	QUERY_DESC_HEALTH_DEF_SIZE		= 0x25,
 };
 
-/* Health descriptor parameters offsets in bytes (UFS 2.1, 7.1.3.9) */
-enum health_desc_param {
-	HEALTH_DESC_PARAM_PRE_EOL_INFO		= 0x02,
-	HEALTH_DESC_PARAM_AVG_GB_ERASED		= 0x03,
-	HEALTH_DESC_PARAM_AVG_GB_WRITTEN		= 0x07,
-	HEALTH_DESC_PARAM_LIFE_TIME_A		= 0x0B,
-	HEALTH_DESC_PARAM_LIFE_TIME_B		= 0x0C,
-	HEALTH_DESC_PARAM_VENDOR_RESERVE	= 0x0D,
+enum ufs_health_offset {
+	UFSHCD_HEALTH_LEN_OFFSET	= 0x0,
+	UFSHCD_HEALTH_TYPE_OFFSET	= 0x1,
+	UFSHCD_HEALTH_EOL_OFFSET	= 0x2,
+	UFSHCD_HEALTH_LIFEA_OFFSET	= 0x3,
+	UFSHCD_HEALTH_LIFEB_OFFSET	= 0x4,
+	UFSHCD_HEALTH_ERASE_OFFSET	= 0x0D,
+	UFSHCD_HEALTH_WRITE_OFFSET	= 0x15,
+	UFSHCD_HEALTH_LIFEC_OFFSET	= 0x24,
 };
 
 /* Unit descriptor parameters offsets in bytes*/
@@ -528,6 +532,12 @@ struct ufs_dev_info {
 
 	/* Device deviations from standard UFS device spec. */
 	unsigned int quirks;
+
+	unsigned int pre_eol_info;
+	unsigned int lifetime_a;
+	unsigned int lifetime_b;
+	unsigned int lifetime_c;
+	ktime_t health_cached_time;
 };
 
 #endif /* End of Header */
