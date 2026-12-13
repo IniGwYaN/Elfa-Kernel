@@ -413,4 +413,4 @@ free_d:
 	kfree(d);
 	return ret;
 }
-module_init(devfreq_boost_init);
+subsys_initcall(devfreq_boost_init);
