@@ -331,6 +331,8 @@ jobs:
 
           add 'CONFIG_ZRAM_WRITEBACK=y'
 
+          add 'CONFIG_CRYPTO_LZ4=y'
+
           add 'CONFIG_SCHEDSTATS=n'
 
           add 'CONFIG_DEBUG_INFO=n'
