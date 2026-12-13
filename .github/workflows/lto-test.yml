@@ -317,14 +317,15 @@ jobs:
           add 'CONFIG_QTI_THERMAL_LIMITS_DCVS=y'
 
           add 'CONFIG_CPU_FREQ_GOV_INTERACTIVE=n'
-          add 'CONFIG_MSM_PERFORMANCE=y'
-          add 'CONFIG_CPU_BOOST=y'
+          add 'CONFIG_MSM_PERFORMANCE=n'
+          add 'CONFIG_CPU_BOOST=n'
           add 'CONFIG_CPU_FREQ_GOV_WALT=y'
           add 'CONFIG_CPU_FREQ_DEFAULT_GOV_WALT=y'
           add 'CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE=n'
           add 'CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=n'
-          add 'CONFIG_CPU_INPUT_BOOST=y'
+          add 'CONFIG_CPU_INPUT_BOOST=n'
           add 'CONFIG_DEVFREQ_BOOST=y'
+          add 'CONFIG_DEVFREQ_WAKE_BOOST_DURATION_MS=1200'
           add 'CONFIG_DEVFREQ_INPUT_BOOST_DURATION_MS=200'
 
           add 'CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y'
