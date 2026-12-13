@@ -48,6 +48,24 @@ jobs:
           pattern: "gpu*"
           path: artifacts
           merge-multiple: true
+      - name: Rename assets (Chimera-style)
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag || format('v{0}', github.run_number) }}"
+          mkdir -p named
+          for f in artifacts/*.zip; do
+            base=$(basename "$f")
+            gpu=$(printf '%s' "$base" | grep -oiE 'gpu(710|804|824|834|844)' | head -1)
+            fst=$(printf '%s' "$base" | grep -oiE '(dynamic|nse|default)' | head -1)
+            if [ -n "$gpu" ] && [ -n "$fst" ]; then
+              Fs=$(printf '%s' "$fst" | sed 's/^./\U&/')
+              Gu=$(printf '%s' "$gpu" | tr 'a-z' 'A-Z')
+              mv "$f" "named/Elfa-${TAG}-${Fs}-${Gu}.zip"
+            else
+              mv "$f" "named/$base"
+            fi
+          done
+          ls -1 named
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
@@ -58,5 +76,5 @@ jobs:
             Semua profil GPU: idle 124 MHz + UV 1 corner (frekuensi atas tetap).
             Source zip = commit persis tag ini.
           files: |
-            artifacts/*.zip
+            named/*.zip
             ${{ env.SOURCE_ZIP }}
