@@ -96,14 +96,15 @@ struct zram_stats {
 
 
 #ifdef CONFIG_ZRAM_DEDUP
-#define ZRAM_HASH_SIZE 64
-#define ZRAM_DEDUP_MAX_NODES 65536
+#define ZRAM_HASH_SIZE 1024
+#define ZRAM_DEDUP_MAX_NODES 16384
 
 struct zram_dedup_entry {
 	u64 handle;
 	u32 checksum;
 	u32 obj_size;
 	u32 refcount;
+	u32 bucket;
 	struct list_head bucket_entry;
 };
 
