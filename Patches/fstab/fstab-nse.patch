@@ -7,7 +7,7 @@
  	android {
  		/delete-node/ vbmeta;
 +
-+/* NSE Fstab appended by build workflow (Non-System_Ext) */
++/* NSE Fstab appended by build workflow (Non-System_Ext): system_ext tidak di-inject (NSE tak punya partisi itu) */
 +		fstab {
 +			compatible = "android,fstab";
 +			system {
