@@ -32,6 +32,7 @@
 #include <linux/idr.h>
 #include <linux/sysfs.h>
 #include <linux/debugfs.h>
+#include <linux/crc32.h>
 
 #include "zram_drv.h"
 
@@ -703,6 +704,9 @@ static ssize_t writeback_store(struct device *dev,
 
 		if (zram_test_flag(zram, index, ZRAM_WB) ||
 				zram_test_flag(zram, index, ZRAM_SAME) ||
+#ifdef CONFIG_ZRAM_DEDUP
+				zram_test_flag(zram, index, ZRAM_DUP) ||
+#endif
 				zram_test_flag(zram, index, ZRAM_UNDER_WB))
 			goto next;
 
@@ -1139,10 +1143,16 @@ static ssize_t debug_stat_show(struct device *dev,
 
 	down_read(&zram->init_lock);
 	ret = scnprintf(buf, PAGE_SIZE,
-			"version: %d\n%8llu %8llu\n",
+			"version: %d\n%8llu %8llu\n%8llu %8llu\n",
 			version,
 			(u64)atomic64_read(&zram->stats.writestall),
-			(u64)atomic64_read(&zram->stats.miss_free));
+			(u64)atomic64_read(&zram->stats.miss_free),
+#ifdef CONFIG_ZRAM_DEDUP
+			(u64)atomic64_read(&zram->stats.dedup_pages),
+			(u64)atomic64_read(&zram->stats.dedup_saved));
+#else
+			(u64)0, (u64)0);
+#endif
 	up_read(&zram->init_lock);
 
 	return ret;
@@ -1155,6 +1165,171 @@ static DEVICE_ATTR_RO(bd_stat);
 #endif
 static DEVICE_ATTR_RO(debug_stat);
 
+
+#ifdef CONFIG_ZRAM_DEDUP
+/*
+ * Deduplication: identical compressed payloads share one zsmalloc
+ * object. Checksum is crc32_le over the compressed bytes; a full
+ * memcmp against the candidate guards CRC collisions before
+ * sharing. Nodes are capped so adversarial input can only waste
+ * a bounded amount of memory.
+ */
+static struct zram_hash *zram_hash_bucket(struct zram *zram, u32 csum)
+{
+	return &zram->hash[csum % ZRAM_HASH_SIZE];
+}
+
+static bool zram_dedup_match(struct zram *zram, unsigned long handle,
+			     u32 obj_size, const void *buf, u32 len)
+{
+	const void *mem;
+	bool match = false;
+
+	if (obj_size != len)
+		return false;
+	mem = zs_map_object(zram->mem_pool, handle, ZS_MM_RO);
+	if (mem) {
+		match = !memcmp(mem, buf, len);
+		zs_unmap_object(zram->mem_pool, handle);
+	}
+	return match;
+}
+
+static int zram_dedup_put_handle(struct zram *zram,
+				  unsigned long handle);
+
+/*
+ * Claim a shared object for (csum, buf, len). The first bucket
+ * entry with a matching checksum is pinned under the bucket lock,
+ * verified unlocked, then shared. On collision the pin is dropped
+ * and 0 is returned (caller stores its own copy).
+ */
+static int zram_dedup_try_acquire(struct zram *zram, u32 csum,
+				  const void *buf, u32 len,
+				  unsigned long *handle_out,
+				  unsigned long *size_out)
+{
+	struct zram_hash *hash = zram_hash_bucket(zram, csum);
+	struct zram_dedup_entry *e = NULL;
+	unsigned long handle = 0;
+	u32 obj_size = 0;
+
+	spin_lock(&hash->lock);
+	list_for_each_entry(e, &hash->entries, bucket_entry) {
+		if (e->checksum == csum) {
+			e->refcount++;
+			handle = (unsigned long)e->handle;
+			obj_size = e->obj_size;
+			break;
+		}
+	}
+	if (!handle)
+		e = NULL;
+	spin_unlock(&hash->lock);
+	if (!handle)
+		return 0;
+	if (!zram_dedup_match(zram, handle, obj_size, buf, len)) {
+		zram_dedup_put_handle(zram, handle);
+		return 0;
+	}
+	*handle_out = handle;
+	*size_out = obj_size;
+	return 1;
+}
+
+static int zram_dedup_insert(struct zram *zram, unsigned long handle,
+			     u32 csum, u32 len)
+{
+	struct zram_hash *hash = zram_hash_bucket(zram, csum);
+	struct zram_dedup_entry *e;
+
+	if (atomic64_read(&zram->dedup_nodes) >= ZRAM_DEDUP_MAX_NODES)
+		return -ENOSPC;
+	e = kmalloc(sizeof(*e), GFP_ATOMIC);
+	if (!e)
+		return -ENOMEM;
+	e->handle = handle;
+	e->checksum = csum;
+	e->obj_size = len;
+	e->refcount = 1;
+	INIT_LIST_HEAD(&e->bucket_entry);
+	spin_lock(&hash->lock);
+	list_add_tail(&e->bucket_entry, &hash->entries);
+	spin_unlock(&hash->lock);
+	atomic64_inc(&zram->dedup_nodes);
+	return 0;
+}
+
+/*
+ * Drop one reference to handle. Returns 1 when the last reference
+ * went away (caller owns the zsmalloc object and must zs_free it
+ * plus subtract compr_data_size), 0 while still shared (or when
+ * the handle is unknown -- never happens for DUP slots).
+ */
+static int zram_dedup_put_handle(struct zram *zram, unsigned long handle)
+{
+	int b;
+
+	for (b = 0; b < ZRAM_HASH_SIZE; b++) {
+		struct zram_hash *hash = &zram->hash[b];
+		struct zram_dedup_entry *e;
+
+		spin_lock(&hash->lock);
+		list_for_each_entry(e, &hash->entries, bucket_entry) {
+			if (e->handle == (u64)handle) {
+				e->refcount--;
+				if (e->refcount == 0) {
+					list_del(&e->bucket_entry);
+					atomic64_dec(&zram->dedup_nodes);
+					spin_unlock(&hash->lock);
+					kfree(e);
+					return 1;
+				}
+				spin_unlock(&hash->lock);
+				return 0;
+			}
+		}
+		spin_unlock(&hash->lock);
+	}
+	return 1; /* unknown handle: treat as last ref, caller frees */
+}
+
+static int zram_dedup_init(struct zram *zram)
+{
+	int i;
+
+	zram->hash = kzalloc(sizeof(*zram->hash) * ZRAM_HASH_SIZE,
+			    GFP_KERNEL);
+	if (!zram->hash)
+		return -ENOMEM;
+	for (i = 0; i < ZRAM_HASH_SIZE; i++) {
+		INIT_LIST_HEAD(&zram->hash[i].entries);
+		spin_lock_init(&zram->hash[i].lock);
+	}
+	atomic64_set(&zram->dedup_nodes, 0);
+	return 0;
+}
+
+static void zram_dedup_fini(struct zram *zram)
+{
+	int i;
+
+	if (!zram->hash)
+		return;
+	for (i = 0; i < ZRAM_HASH_SIZE; i++) {
+		struct zram_dedup_entry *e, *tmp;
+
+		list_for_each_entry_safe(e, tmp, &zram->hash[i].entries,
+					 bucket_entry) {
+			list_del(&e->bucket_entry);
+			kfree(e);
+		}
+	}
+	kfree(zram->hash);
+	zram->hash = NULL;
+}
+#endif
+
 static void zram_meta_free(struct zram *zram, u64 disksize)
 {
 	size_t num_pages = disksize >> PAGE_SHIFT;
@@ -1164,6 +1339,9 @@ static void zram_meta_free(struct zram *zram, u64 disksize)
 	for (index = 0; index < num_pages; index++)
 		zram_free_page(zram, index);
 
+#ifdef CONFIG_ZRAM_DEDUP
+	zram_dedup_fini(zram);
+#endif
 	zs_destroy_pool(zram->mem_pool);
 	vfree(zram->table);
 }
@@ -1177,8 +1355,17 @@ static bool zram_meta_alloc(struct zram *zram, u64 disksize)
 	if (!zram->table)
 		return false;
 
+#ifdef CONFIG_ZRAM_DEDUP
+	if (zram_dedup_init(zram)) {
+		vfree(zram->table);
+		return false;
+	}
+#endif
 	zram->mem_pool = zs_create_pool(zram->disk->disk_name);
 	if (!zram->mem_pool) {
+#ifdef CONFIG_ZRAM_DEDUP
+		zram_dedup_fini(zram);
+#endif
 		vfree(zram->table);
 		return false;
 	}
@@ -1214,6 +1401,19 @@ static void zram_free_page(struct zram *zram, size_t index)
 		goto out;
 	}
 
+#ifdef CONFIG_ZRAM_DEDUP
+	if (zram_test_flag(zram, index, ZRAM_DUP)) {
+		unsigned long ph = zram_get_handle(zram, index);
+		unsigned int psz = zram_get_obj_size(zram, index);
+
+		zram_clear_flag(zram, index, ZRAM_DUP);
+		if (ph && zram_dedup_put_handle(zram, ph)) {
+			zs_free(zram->mem_pool, ph);
+			atomic64_sub(psz, &zram->stats.compr_data_size);
+		}
+		goto out;
+	}
+#endif
 	/*
 	 * No memory is allocated for same element filled pages.
 	 * Simply clear same page flag.
@@ -1346,6 +1546,10 @@ static int __zram_bvec_write(struct zram *zram, struct bio_vec *bvec,
 	struct page *page = bvec->bv_page;
 	unsigned long element = 0;
 	enum zram_pageflags flags = 0;
+#ifdef CONFIG_ZRAM_DEDUP
+	bool shared = false;
+	u32 dedup_csum = 0;
+#endif
 
 	mem = kmap_atomic(page);
 	if (page_same_filled(mem, &element)) {
@@ -1372,6 +1576,26 @@ compress_again:
 
 	if (comp_len >= huge_class_size)
 		comp_len = PAGE_SIZE;
+#ifdef CONFIG_ZRAM_DEDUP
+	if (comp_len < PAGE_SIZE) {
+		unsigned long shandle = 0;
+		unsigned long ssize = 0;
+
+		/*
+		 * Fingerprint the compressed bytes. zstrm->buffer holds
+		 * exactly comp_len bytes for non-incompressible pages.
+		 */
+		dedup_csum = crc32_le(~0, zstrm->buffer, comp_len) ^ ~0;
+		if (zram_dedup_try_acquire(zram, dedup_csum, zstrm->buffer,
+					   comp_len, &shandle, &ssize)) {
+			handle = shandle;
+			comp_len = (unsigned int)ssize;
+			shared = true;
+			zcomp_stream_put(zram->comp);
+			goto out;
+		}
+	}
+#endif
 	/*
 	 * handle allocation has 2 paths:
 	 * a) fast path is executed with preemption disabled (for
@@ -1412,6 +1636,17 @@ compress_again:
 		return -ENOMEM;
 	}
 
+#ifdef CONFIG_ZRAM_DEDUP
+	/*
+	 * Register this fresh copy for future sharing. comp_len is the
+	 * own-copy length here (shared path already jumped to out).
+	 */
+	if (comp_len < PAGE_SIZE &&
+		    !zram_dedup_insert(zram, handle,
+				       dedup_csum, comp_len)) {
+		/* sharing is best-effort */
+	}
+#endif
 	dst = zs_map_object(zram->mem_pool, handle, ZS_MM_WO);
 
 	src = zstrm->buffer;
@@ -1441,6 +1676,14 @@ out:
 		zram_set_flag(zram, index, flags);
 		zram_set_element(zram, index, element);
 	}  else {
+#ifdef CONFIG_ZRAM_DEDUP
+		if (shared) {
+			zram_set_flag(zram, index, ZRAM_DUP);
+			atomic64_inc(&zram->stats.dedup_pages);
+			atomic64_add(comp_len,
+				     &zram->stats.dedup_saved);
+		}
+#endif
 		zram_set_handle(zram, index, handle);
 		zram_set_obj_size(zram, index, comp_len);
 	}

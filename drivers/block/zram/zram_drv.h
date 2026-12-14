@@ -18,6 +18,8 @@
 #include <linux/rwsem.h>
 #include <linux/zsmalloc.h>
 #include <linux/crypto.h>
+#include <linux/list.h>
+#include <linux/spinlock.h>
 
 #include "zcomp.h"
 
@@ -50,6 +52,7 @@ enum zram_pageflags {
 	ZRAM_UNDER_WB,	/* page is under writeback */
 	ZRAM_HUGE,	/* Incompressible page */
 	ZRAM_IDLE,	/* not accessed page since last idle marking */
+	ZRAM_DUP,	/* handle shared via dedup */
 
 	__NR_ZRAM_PAGEFLAGS,
 };
@@ -78,6 +81,8 @@ struct zram_stats {
 	atomic64_t notify_free;	/* no. of swap slot free notifications */
 	atomic64_t same_pages;		/* no. of same element filled pages */
 	atomic64_t huge_pages;		/* no. of huge pages */
+	atomic64_t dedup_pages;		/* pages stored via dedup */
+	atomic64_t dedup_saved;		/* bytes saved via dedup */
 	atomic64_t pages_stored;	/* no. of pages currently stored */
 	atomic_long_t max_used_pages;	/* no. of maximum pages stored */
 	atomic64_t writestall;		/* no. of write slow paths */
@@ -89,7 +94,30 @@ struct zram_stats {
 #endif
 };
 
+
+#ifdef CONFIG_ZRAM_DEDUP
+#define ZRAM_HASH_SIZE 64
+#define ZRAM_DEDUP_MAX_NODES 65536
+
+struct zram_dedup_entry {
+	u64 handle;
+	u32 checksum;
+	u32 obj_size;
+	u32 refcount;
+	struct list_head bucket_entry;
+};
+
+struct zram_hash {
+	struct list_head entries;
+	spinlock_t lock;
+};
+#endif
+
 struct zram {
+#ifdef CONFIG_ZRAM_DEDUP
+	struct zram_hash *hash;
+	atomic64_t dedup_nodes;
+#endif
 	struct zram_table_entry *table;
 	struct zs_pool *mem_pool;
 	struct zcomp *comp;

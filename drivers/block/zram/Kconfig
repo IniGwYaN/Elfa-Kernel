@@ -29,6 +29,18 @@ config ZRAM_WRITEBACK
 
 	 See Documentation/blockdev/zram.txt for more information.
 
+config ZRAM_DEDUP
+	bool "zRAM deduplication"
+	depends on ZRAM
+	select CRC32
+	default n
+	help
+	  Deduplicate identical pages stored in zram. When an
+	  incoming page compresses to bytes already stored,
+	  the same zsmalloc object is shared instead of
+	  storing a second copy. Saves memory at the cost of
+	  a checksum lookup per write.
+
 config ZRAM_MEMORY_TRACKING
 	bool "Track zRam block status"
 	depends on ZRAM && DEBUG_FS
