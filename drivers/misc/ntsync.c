@@ -11,9 +11,16 @@
 #include <linux/fs.h>
 #include <linux/hrtimer.h>
 #include <linux/ktime.h>
+#include <linux/lockdep.h>
 #include <linux/miscdevice.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
+#include <linux/uaccess.h>
+
+/* 4.9 lockdep.h defines lockdep_is_held only under CONFIG_LOCKDEP. */
+#ifndef lockdep_is_held
+#define lockdep_is_held(lock) (1)
+#endif
 #include <linux/overflow.h>
 #include <linux/sched.h>
 #include <linux/slab.h>
