@@ -1291,7 +1291,7 @@ static int zram_dedup_put_handle(struct zram *zram, unsigned long handle)
 		}
 		spin_unlock(&hash->lock);
 	}
-	return 1; /* unknown handle: treat as last ref, caller frees */
+	return 0; /* unknown handle: never double-free */
 }
 
 static int zram_dedup_init(struct zram *zram)
@@ -1664,6 +1664,33 @@ out:
 	 * Free memory associated with this sector
 	 * before overwriting unused sectors.
 	 */
+#ifdef CONFIG_ZRAM_DEDUP
+	if (shared) {
+		unsigned long oldh;
+
+		zram_slot_lock(zram, index);
+		oldh = zram_get_handle(zram, index);
+		if (oldh == handle) {
+			/* Same slot rewritten with identical content: keep it. */
+			zram_set_flag(zram, index, ZRAM_DUP);
+			zram_set_handle(zram, index, handle);
+			zram_set_obj_size(zram, index, comp_len);
+			zram_slot_unlock(zram, index);
+			atomic64_inc(&zram->stats.pages_stored);
+			/* slot was retained, not freed+stored */
+			return ret;
+		}
+		zram_free_page(zram, index);
+		zram_set_flag(zram, index, ZRAM_DUP);
+		zram_set_handle(zram, index, handle);
+		zram_set_obj_size(zram, index, comp_len);
+		zram_slot_unlock(zram, index);
+		atomic64_inc(&zram->stats.dedup_pages);
+		atomic64_add(comp_len, &zram->stats.dedup_saved);
+		atomic64_inc(&zram->stats.pages_stored);
+		return ret;
+	}
+#endif
 	zram_slot_lock(zram, index);
 	zram_free_page(zram, index);
 
