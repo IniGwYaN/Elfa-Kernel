@@ -14691,10 +14691,14 @@ static QDF_STATUS extract_gtk_rsp_event_tlv(wmi_unified_t wmi_handle,
 		return QDF_STATUS_E_INVAL;
 	}
 
-	if (len < sizeof(WMI_GTK_OFFLOAD_STATUS_EVENT_fixed_param)) {
+	/* FW WCN3998 may send GTK status without IGTK/BIGTK fields;
+	 * only the first fields are consumed below. */
+	if (len < offsetof(WMI_GTK_OFFLOAD_STATUS_EVENT_fixed_param,
+				replay_counter) + GTK_REPLAY_COUNTER_BYTES) {
 		WMI_LOGE("Invalid length for GTK status");
 		return QDF_STATUS_E_INVAL;
 	}
+	qdf_mem_zero(gtk_rsp_param, sizeof(*gtk_rsp_param));
 
 	fixed_param = (WMI_GTK_OFFLOAD_STATUS_EVENT_fixed_param *)
 		param_buf->fixed_param;
