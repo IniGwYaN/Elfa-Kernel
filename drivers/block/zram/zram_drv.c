@@ -1174,6 +1174,8 @@ static DEVICE_ATTR_RO(debug_stat);
  * sharing. Nodes are capped so adversarial input can only waste
  * a bounded amount of memory.
  */
+#define ZRAM_DEDUP_TRIES 8
+
 static struct zram_hash *zram_hash_bucket(struct zram *zram, u32 csum)
 {
 	return &zram->hash[csum % ZRAM_HASH_SIZE];
@@ -1210,31 +1212,48 @@ static int zram_dedup_try_acquire(struct zram *zram, u32 csum,
 				  unsigned long *size_out)
 {
 	struct zram_hash *hash = zram_hash_bucket(zram, csum);
-	struct zram_dedup_entry *e = NULL;
-	unsigned long handle = 0;
-	u32 obj_size = 0;
+	struct zram_dedup_entry *e;
+	unsigned long tries[ZRAM_DEDUP_TRIES];
+	int ntries = 0;
 
-	spin_lock(&hash->lock);
-	list_for_each_entry(e, &hash->entries, bucket_entry) {
-		if (e->checksum == csum) {
+	/*
+	 * Pin candidates one at a time under the bucket lock, verify
+	 * unlocked. A CRC collision must not block sharing with a
+	 * later identical entry, so keep scanning.
+	 */
+	for (;;) {
+		unsigned long handle = 0;
+		u32 obj_size = 0;
+		bool seen = false;
+		int i;
+
+		spin_lock(&hash->lock);
+		list_for_each_entry(e, &hash->entries, bucket_entry) {
+			if (e->checksum != csum)
+				continue;
+			for (i = 0; i < ntries; i++)
+				if (tries[i] == (unsigned long)e->handle)
+					seen = true;
+			if (seen)
+				continue;
 			e->refcount++;
 			handle = (unsigned long)e->handle;
 			obj_size = e->obj_size;
 			break;
 		}
-	}
-	if (!handle)
-		e = NULL;
-	spin_unlock(&hash->lock);
-	if (!handle)
-		return 0;
-	if (!zram_dedup_match(zram, handle, obj_size, buf, len)) {
+		spin_unlock(&hash->lock);
+		if (!handle)
+			return 0;
+		if (zram_dedup_match(zram, handle, obj_size, buf, len)) {
+			*handle_out = handle;
+			*size_out = obj_size;
+			return 1;
+		}
 		zram_dedup_put_handle(zram, handle);
-		return 0;
+		if (ntries >= ZRAM_DEDUP_TRIES)
+			return 0;
+		tries[ntries++] = handle;
 	}
-	*handle_out = handle;
-	*size_out = obj_size;
-	return 1;
 }
 
 static int zram_dedup_insert(struct zram *zram, unsigned long handle,
@@ -1548,6 +1567,7 @@ static int __zram_bvec_write(struct zram *zram, struct bio_vec *bvec,
 	enum zram_pageflags flags = 0;
 #ifdef CONFIG_ZRAM_DEDUP
 	bool shared = false;
+	bool dedup_owner = false;
 	u32 dedup_csum = 0;
 #endif
 
@@ -1588,6 +1608,8 @@ compress_again:
 		dedup_csum = crc32_le(~0, zstrm->buffer, comp_len) ^ ~0;
 		if (zram_dedup_try_acquire(zram, dedup_csum, zstrm->buffer,
 					   comp_len, &shandle, &ssize)) {
+			if (handle)
+				zs_free(zram->mem_pool, handle);
 			handle = shandle;
 			comp_len = (unsigned int)ssize;
 			shared = true;
@@ -1636,17 +1658,6 @@ compress_again:
 		return -ENOMEM;
 	}
 
-#ifdef CONFIG_ZRAM_DEDUP
-	/*
-	 * Register this fresh copy for future sharing. comp_len is the
-	 * own-copy length here (shared path already jumped to out).
-	 */
-	if (comp_len < PAGE_SIZE &&
-		    !zram_dedup_insert(zram, handle,
-				       dedup_csum, comp_len)) {
-		/* sharing is best-effort */
-	}
-#endif
 	dst = zs_map_object(zram->mem_pool, handle, ZS_MM_WO);
 
 	src = zstrm->buffer;
@@ -1659,13 +1670,23 @@ compress_again:
 	zcomp_stream_put(zram->comp);
 	zs_unmap_object(zram->mem_pool, handle);
 	atomic64_add(comp_len, &zram->stats.compr_data_size);
+#ifdef CONFIG_ZRAM_DEDUP
+	/*
+	 * Register only after the copy is complete. The owner slot
+	 * must also take the refcounted free path, otherwise freeing
+	 * it would zs_free an object still shared by DUP slots.
+	 */
+	if (comp_len < PAGE_SIZE &&
+	    !zram_dedup_insert(zram, handle, dedup_csum, comp_len))
+		dedup_owner = true;
+#endif
 out:
 	/*
 	 * Free memory associated with this sector
 	 * before overwriting unused sectors.
 	 */
 #ifdef CONFIG_ZRAM_DEDUP
-	if (shared) {
+	if (shared || dedup_owner) {
 		unsigned long oldh;
 
 		zram_slot_lock(zram, index);
@@ -1685,8 +1706,11 @@ out:
 		zram_set_handle(zram, index, handle);
 		zram_set_obj_size(zram, index, comp_len);
 		zram_slot_unlock(zram, index);
-		atomic64_inc(&zram->stats.dedup_pages);
-		atomic64_add(comp_len, &zram->stats.dedup_saved);
+		if (shared) {
+			atomic64_inc(&zram->stats.dedup_pages);
+			atomic64_add(comp_len,
+				     &zram->stats.dedup_saved);
+		}
 		atomic64_inc(&zram->stats.pages_stored);
 		return ret;
 	}
@@ -1704,7 +1728,7 @@ out:
 		zram_set_element(zram, index, element);
 	}  else {
 #ifdef CONFIG_ZRAM_DEDUP
-		if (shared) {
+		if (shared || dedup_owner) {
 			zram_set_flag(zram, index, ZRAM_DUP);
 			atomic64_inc(&zram->stats.dedup_pages);
 			atomic64_add(comp_len,
