@@ -169,7 +169,7 @@ struct ntsync_device {
 static void dev_lock_obj(struct ntsync_device *dev, struct ntsync_obj *obj)
 {
 	lockdep_assert_held(&dev->wait_all_lock);
-	lockdep_assert(obj->dev == dev);
+	WARN_ON_ONCE(!(obj->dev == dev));
 	spin_lock(&obj->lock);
 	/*
 	 * By setting obj->dev_locked inside obj->lock, it is ensured that
@@ -182,7 +182,7 @@ static void dev_lock_obj(struct ntsync_device *dev, struct ntsync_obj *obj)
 static void dev_unlock_obj(struct ntsync_device *dev, struct ntsync_obj *obj)
 {
 	lockdep_assert_held(&dev->wait_all_lock);
-	lockdep_assert(obj->dev == dev);
+	WARN_ON_ONCE(!(obj->dev == dev));
 	spin_lock(&obj->lock);
 	obj->dev_locked = 0;
 	spin_unlock(&obj->lock);
@@ -205,7 +205,7 @@ static void obj_lock(struct ntsync_obj *obj)
 		 * wait_all_lock section, since we now own this lock, it should
 		 * be clear.
 		 */
-		lockdep_assert(!obj->dev_locked);
+		WARN_ON_ONCE(!(!obj->dev_locked));
 		spin_unlock(&obj->lock);
 		mutex_unlock(&dev->wait_all_lock);
 	}
@@ -242,9 +242,9 @@ static void ntsync_unlock_obj(struct ntsync_device *dev, struct ntsync_obj *obj,
 }
 
 #define ntsync_assert_held(obj) \
-	lockdep_assert((lockdep_is_held(&(obj)->lock) != LOCK_STATE_NOT_HELD) || \
-		       ((lockdep_is_held(&(obj)->dev->wait_all_lock) != LOCK_STATE_NOT_HELD) && \
-			(obj)->dev_locked))
+	WARN_ON_ONCE(!lockdep_is_held(&(obj)->lock) && \
+		     !(lockdep_is_held(&(obj)->dev->wait_all_lock) && \
+		       (obj)->dev_locked))
 
 static bool is_signaled(struct ntsync_obj *obj, __u32 owner)
 {
@@ -280,7 +280,7 @@ static void try_wake_all(struct ntsync_device *dev, struct ntsync_q *q,
 
 	lockdep_assert_held(&dev->wait_all_lock);
 	if (locked_obj)
-		lockdep_assert(locked_obj->dev_locked);
+		WARN_ON_ONCE(!(locked_obj->dev_locked));
 
 	for (i = 0; i < count; i++) {
 		if (q->entries[i].obj != locked_obj)
@@ -329,7 +329,7 @@ static void try_wake_all_obj(struct ntsync_device *dev, struct ntsync_obj *obj)
 	struct ntsync_q_entry *entry;
 
 	lockdep_assert_held(&dev->wait_all_lock);
-	lockdep_assert(obj->dev_locked);
+	WARN_ON_ONCE(!(obj->dev_locked));
 
 	list_for_each_entry(entry, &obj->all_waiters, node)
 		try_wake_all(dev, entry->q, obj);
@@ -340,7 +340,7 @@ static void try_wake_any_sem(struct ntsync_obj *sem)
 	struct ntsync_q_entry *entry;
 
 	ntsync_assert_held(sem);
-	lockdep_assert(sem->type == NTSYNC_TYPE_SEM);
+	WARN_ON_ONCE(!(sem->type == NTSYNC_TYPE_SEM));
 
 	list_for_each_entry(entry, &sem->any_waiters, node) {
 		struct ntsync_q *q = entry->q;
@@ -361,7 +361,7 @@ static void try_wake_any_mutex(struct ntsync_obj *mutex)
 	struct ntsync_q_entry *entry;
 
 	ntsync_assert_held(mutex);
-	lockdep_assert(mutex->type == NTSYNC_TYPE_MUTEX);
+	WARN_ON_ONCE(!(mutex->type == NTSYNC_TYPE_MUTEX));
 
 	list_for_each_entry(entry, &mutex->any_waiters, node) {
 		struct ntsync_q *q = entry->q;
@@ -388,7 +388,7 @@ static void try_wake_any_event(struct ntsync_obj *event)
 	struct ntsync_q_entry *entry;
 
 	ntsync_assert_held(event);
-	lockdep_assert(event->type == NTSYNC_TYPE_EVENT);
+	WARN_ON_ONCE(!(event->type == NTSYNC_TYPE_EVENT));
 
 	list_for_each_entry(entry, &event->any_waiters, node) {
 		struct ntsync_q *q = entry->q;
