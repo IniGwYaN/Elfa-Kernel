@@ -868,6 +868,17 @@ source "drivers/misc/genwqe/Kconfig"
 source "drivers/misc/echo/Kconfig"
 source "drivers/misc/cxl/Kconfig"
 source "drivers/misc/fpr_FingerprintCard/Kconfig"
+
+config NTSYNC
+	tristate "NT synchronization primitive emulation"
+	help
+	  Kernel support for emulation of Windows NT synchronization primitives.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called ntsync.
+
+	  If unsure, say N.
+
 endmenu
 
 config OKL4_LINK_SHBUF
