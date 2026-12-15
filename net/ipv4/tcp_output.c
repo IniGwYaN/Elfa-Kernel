@@ -1380,6 +1380,7 @@ static inline int __tcp_mtu_to_mss(struct sock *sk, int pmtu)
 	const struct tcp_sock *tp = tcp_sk(sk);
 	const struct inet_connection_sock *icsk = inet_csk(sk);
 	int mss_now;
+	const struct dst_entry *dst = __sk_dst_get(sk);
 
 	/* Calculate base mss without TCP options:
 	   It is MMS_S - sizeof(tcphdr) of rfc1122
