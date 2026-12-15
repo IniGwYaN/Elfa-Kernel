@@ -304,6 +304,8 @@ jobs:
           add 'CONFIG_TCP_CONG_BBR=y'
 
           add 'CONFIG_DEFAULT_TCP_CONG="bbr"'
+          add 'CONFIG_DEFAULT_BBR=y'
+          add '# CONFIG_DEFAULT_CUBIC is not set'
           add '# CONFIG_TCP_CONG_BIC is not set'
           add '# CONFIG_TCP_CONG_CDG is not set'
           add '# CONFIG_TCP_CONG_DCTCP is not set'
