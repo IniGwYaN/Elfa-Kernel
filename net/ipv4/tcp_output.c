@@ -1,6 +1,3 @@
-		const struct dst_entry *dst = __sk_dst_get(sk);
-		const struct dst_entry *dst = __sk_dst_get(sk);
-		const struct dst_entry *dst = __sk_dst_get(sk);
 /*
  * INET		An implementation of the TCP/IP protocol suite for the LINUX
  *		operating system.  INET is implemented using the  BSD Socket
@@ -1423,6 +1420,7 @@ int tcp_mss_to_mtu(struct sock *sk, int mss)
 {
 	const struct tcp_sock *tp = tcp_sk(sk);
 	const struct inet_connection_sock *icsk = inet_csk(sk);
+	const struct dst_entry *dst = __sk_dst_get(sk);
 	int mtu;
 
 	mtu = mss +
