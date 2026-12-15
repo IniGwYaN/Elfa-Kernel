@@ -425,6 +425,8 @@ static bool bbr_set_cwnd_to_recover_or_restore(
 	return false;
 }
 
+static void bbr_bound_cwnd_for_inflight_model(struct sock *sk);
+
 /* Slow-start up toward target cwnd (if bw estimate is growing, or packet loss
  * has drawn us down below target), or snap down to target if we're above it.
  */
@@ -460,7 +462,6 @@ done:
 
 
 static void bbr_start_bw_probe_down(struct sock *sk);
-static void bbr_bound_cwnd_for_inflight_model(struct sock *sk);
 
 /* Is the flow currently probing for bandwidth (STARTUP or REFILL/UP)? */
 static bool bbr_is_probing_bandwidth(struct sock *sk)
@@ -766,7 +767,7 @@ static bool bbr_adapt_upper_bounds(struct sock *sk,
 
 static bool bbr_check_time_to_probe_bw(struct sock *sk)
 {
-	if (bbr_has_elapsed_in_phase(sk, inet_csk_ca(sk)->probe_wait_us) ||
+	if (bbr_has_elapsed_in_phase(sk, ((struct bbr *)inet_csk_ca(sk))->probe_wait_us) ||
 	    bbr_is_reno_coexistence_probe_time(sk)) {
 		bbr_start_bw_probe_refill(sk, 0);
 		return true;
@@ -833,7 +834,7 @@ static void bbr_update_cycle_phase(struct sock *sk,
 			bbr_start_bw_probe_cruise(sk);
 		break;
 	default:
-		WARN_ONCE(1, "BBR invalid cycle index %u" BS "\n", bbr->cycle_idx);
+		WARN_ONCE(1, "BBR invalid cycle index %u" "\n", bbr->cycle_idx);
 		break;
 	}
 	/* v3 pacing/cwnd gains follow the probe phase (set on transition). */
