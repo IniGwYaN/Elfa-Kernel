@@ -722,8 +722,14 @@ static int cpufreq_get_cur_state(struct thermal_cooling_device *cdev,
 static int cpufreq_set_cur_state(struct thermal_cooling_device *cdev,
 				 unsigned long state)
 {
-	if (thermal_dummy_blocked())
+	if (thermal_dummy_blocked()) {
+		struct cpufreq_cooling_device *cpufreq_device = cdev->devdata;
+
+		mutex_lock(&core_isolate_lock);
+		cpufreq_device->cpufreq_state = state;
+		mutex_unlock(&core_isolate_lock);
 		return 0;
+	}
 
 	struct cpufreq_cooling_device *cpufreq_device = cdev->devdata;
 	unsigned int cpu = cpumask_any(&cpufreq_device->allowed_cpus);

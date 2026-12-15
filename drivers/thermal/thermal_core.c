@@ -1417,6 +1417,9 @@ thermal_cooling_device_min_state_store(struct device *dev,
 	if ((long)state < 0)
 		return -EINVAL;
 
+	if (thermal_dummy_blocked())
+		return count;
+
 	mutex_lock(&cdev->lock);
 	cdev->sysfs_min_state_req = state;
 

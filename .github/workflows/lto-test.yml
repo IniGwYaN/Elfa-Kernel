@@ -297,6 +297,10 @@ jobs:
 
           add 'CONFIG_DEFAULT_DEADLINE=n'
 
+          add 'CONFIG_TCP_CONG_ADVANCED=y'
+
+          add 'CONFIG_NET_SCH_FQ=y'
+
           add 'CONFIG_TCP_CONG_BBR=y'
 
           add 'CONFIG_DEFAULT_TCP_CONG="bbr"'

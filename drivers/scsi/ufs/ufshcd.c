@@ -5489,7 +5489,9 @@ static int ufshcd_update_health(struct ufs_hba *hba)
 	u8 desc_buf[QUERY_DESC_HEALTH_DEF_SIZE];
 	int err = 0;
 
-	pm_runtime_get_sync(hba->dev);
+	err = pm_runtime_get_sync(hba->dev);
+	if (err < 0)
+		return err;
 	err = ufshcd_read_desc_param(hba, QUERY_DESC_IDN_HEALTH,
 				0, 0, desc_buf, buff_len);
 	pm_runtime_mark_last_busy(hba->dev);
@@ -10027,11 +10029,15 @@ static ssize_t health_attr_show(struct device *dev,
 		attr->bytes != UFSHCD_HEALTH_LIFEB_OFFSET &&
 		attr->bytes != UFSHCD_HEALTH_LIFEC_OFFSET &&
 		attr->bytes != UFSHCD_HEALTH_EOL_OFFSET) {
-		pm_runtime_get_sync(hba->dev);
+		err = pm_runtime_get_sync(hba->dev);
+		if (err < 0)
+			return err;
 		err = ufshcd_read_desc(hba, QUERY_DESC_IDN_HEALTH, 0,
 						desc_buf, buff_len);
 		pm_runtime_mark_last_busy(hba->dev);
 		pm_runtime_put_noidle(hba->dev);
+		if (err)
+			return err;
 
 		value = health_get_bytes(desc_buf, attr->bytes, attr->len);
 	} else {

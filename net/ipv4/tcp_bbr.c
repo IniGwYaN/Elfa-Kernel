@@ -460,6 +460,7 @@ done:
 
 
 static void bbr_start_bw_probe_down(struct sock *sk);
+static void bbr_bound_cwnd_for_inflight_model(struct sock *sk);
 
 /* Is the flow currently probing for bandwidth (STARTUP or REFILL/UP)? */
 static bool bbr_is_probing_bandwidth(struct sock *sk)
@@ -1079,6 +1080,7 @@ static void bbr_check_full_bw_reached(struct sock *sk,
 	}
 	++bbr->full_bw_cnt;
 	bbr->full_bw_reached = bbr->full_bw_cnt >= bbr_full_bw_cnt;
+	bbr->full_bw_now = bbr->full_bw_reached;
 }
 
 /* If pipe is probably full, drain the queue and then enter steady-state. */
