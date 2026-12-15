@@ -7,11 +7,6 @@
 
 #include "thermal_core.h"
 
-bool thermal_dummy_temp(int *temp)
-{
-	return false;
-}
-
 bool thermal_dummy_blocked(void)
 {
 	return true;
