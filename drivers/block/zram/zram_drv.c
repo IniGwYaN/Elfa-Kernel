@@ -1758,9 +1758,11 @@ out:
 		if (shared || dedup_owner) {
 			zram_set_flag(zram, index, ZRAM_DUP);
 			zram_dedup_slot_set_bucket(zram, index, dedup_bucket);
-			atomic64_inc(&zram->stats.dedup_pages);
-			atomic64_add(comp_len,
-				     &zram->stats.dedup_saved);
+			if (shared) {
+				atomic64_inc(&zram->stats.dedup_pages);
+				atomic64_add(comp_len,
+					     &zram->stats.dedup_saved);
+			}
 		}
 #endif
 		zram_set_handle(zram, index, handle);

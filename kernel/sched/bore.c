@@ -3,15 +3,15 @@ DEFINE_STATIC_KEY_TRUE(sched_bore_key);
 u8   __read_mostly sched_bore                   = 1;
 u8   __read_mostly sched_burst_inherit_type     = 2;
 u8   __read_mostly sched_burst_smoothness       = 1;
-u8   __read_mostly sched_burst_penalty_offset   = 22;
-uint __read_mostly sched_burst_penalty_scale    = 1280;
-uint __read_mostly sched_burst_cache_lifetime   = 75000000;
+u8   __read_mostly sched_burst_penalty_offset   = 16;
+uint __read_mostly sched_burst_penalty_scale    = 1024;
+uint __read_mostly sched_burst_cache_lifetime   = 30000000;
 
 static int sysctl_sched_bore = 1;
 static int sysctl_sched_burst_inherit_type = 2;
 static int sysctl_sched_burst_smoothness = 1;
-static int sysctl_sched_burst_penalty_offset = 22;
-static int sysctl_sched_burst_penalty_scale = 1280;
+static int sysctl_sched_burst_penalty_offset = 16;
+static int sysctl_sched_burst_penalty_scale = 1024;
 
 static int zero = 0;
 static int one = 1;
