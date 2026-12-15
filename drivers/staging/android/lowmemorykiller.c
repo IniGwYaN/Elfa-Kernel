@@ -74,20 +74,24 @@ module_param_named(enable_lmk, enable_lmk, int, 0644);
 static u32 lowmem_debug_level = 1;
 static short lowmem_adj[6] = {
 	0,
-	1,
-	6,
-	12,
+	100,
+	200,
+	250,
+	900,
+	950,
 };
 
-static int lowmem_adj_size = 4;
+static int lowmem_adj_size = 6;
 static int lowmem_minfree[6] = {
-	3 * 512,	/* 6MB */
-	2 * 1024,	/* 8MB */
-	4 * 1024,	/* 16MB */
-	16 * 1024,	/* 64MB */
+	18432,	/* 72MB */
+	23040,	/* 90MB */
+	27648,	/* 108MB */
+	32256,	/* 126MB */
+	55296,	/* 216MB */
+	80640,	/* 315MB */
 };
 
-static int lowmem_minfree_size = 4;
+static int lowmem_minfree_size = 6;
 static int lmk_fast_run = 1;
 
 static unsigned long lowmem_deathpending_timeout;
@@ -269,7 +273,7 @@ static int vmpressure_file_min;
 module_param_named(vmpressure_file_min, vmpressure_file_min, int, 0644);
 
 /* User knob to enable/disable oom reaping feature */
-static int oom_reaper;
+static int oom_reaper = 1;
 module_param_named(oom_reaper, oom_reaper, int, 0644);
 
 enum {
