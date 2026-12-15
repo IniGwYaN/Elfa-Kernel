@@ -304,6 +304,21 @@ jobs:
           add 'CONFIG_TCP_CONG_BBR=y'
 
           add 'CONFIG_DEFAULT_TCP_CONG="bbr"'
+          add '# CONFIG_TCP_CONG_BIC is not set'
+          add '# CONFIG_TCP_CONG_CDG is not set'
+          add '# CONFIG_TCP_CONG_DCTCP is not set'
+          add '# CONFIG_TCP_CONG_WESTWOOD is not set'
+          add '# CONFIG_TCP_CONG_HTCP is not set'
+          add '# CONFIG_TCP_CONG_HSTCP is not set'
+          add '# CONFIG_TCP_CONG_HYBLA is not set'
+          add '# CONFIG_TCP_CONG_VEGAS is not set'
+          add '# CONFIG_TCP_CONG_NV is not set'
+          add '# CONFIG_TCP_CONG_VENO is not set'
+          add '# CONFIG_TCP_CONG_SCALABLE is not set'
+          add '# CONFIG_TCP_CONG_LP is not set'
+          add '# CONFIG_TCP_CONG_ILLINOIS is not set'
+          add '# CONFIG_TCP_CONG_YEAH is not set'
+          add 'CONFIG_TCP_CONG_CUBIC=y'
 
           add 'CONFIG_SCHED_AUTOGROUP=y'
 
