@@ -1884,6 +1884,9 @@ static int fts_ts_probe(struct i2c_client *client, const struct i2c_device_id *i
 	}
 #endif
 
+#if FTS_GESTURE_EN
+	ts_data->lpwg_mode = 1;
+#endif
 	device_init_wakeup(&client->dev, 1);
 	ts_data->dev_pm_suspend = false;
 	init_completion(&ts_data->dev_pm_suspend_completion);
