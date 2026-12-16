@@ -1947,7 +1947,15 @@ static inline unsigned long cpu_util(int cpu)
 
 static inline unsigned long cpu_util_rt(struct rq *rq)
 {
-	return rq->rt.avg.util_avg;
+	u64 avg = READ_ONCE(rq->rt_avg);
+	s64 delta = __rq_clock_broken(rq) - READ_ONCE(rq->age_stamp);
+	unsigned long util;
+
+	if (delta < 0)
+		delta = 0;
+	util = div_u64(avg, sched_avg_period() + (u64)delta);
+	util = util * SCHED_CAPACITY_SCALE / arch_scale_freq_capacity(NULL, cpu_of(rq));
+	return min(util, arch_scale_cpu_capacity(NULL, cpu_of(rq)));
 }
 
 struct sched_walt_cpu_load {
