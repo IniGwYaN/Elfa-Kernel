@@ -18,16 +18,30 @@
 #include <trace/events/power.h>
 #include <linux/sched/sysctl.h>
 #include <linux/version.h>
+#if (LINUX_VERSION_CODE > KERNEL_VERSION(5, 4, 0) && LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0))
+#include <trace/hooks/sched.h>
+#endif
+#if (LINUX_VERSION_CODE > KERNEL_VERSION(4, 14, 0) && LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0))
+#include <linux/sched/cpufreq.h>
+#include <uapi/linux/sched/types.h>
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0)
 #include <linux/cpufreq.h>
 #include <linux/slab.h>
-#include <linux/kernel.h>
+#endif
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
 #include "sched.h"
+#endif
 #ifdef CONFIG_SCHED_WALT
+#if (LINUX_VERSION_CODE > KERNEL_VERSION(5, 4, 0) && LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0))
+#include "walt/walt.h"
+#else
 #include "walt.h"
 #endif
-#ifndef SCHED_CPUFREQ_CONTINUE
-#define SCHED_CPUFREQ_CONTINUE (1U << 30)
+#endif
+#if LINUX_VERSION_CODE > KERNEL_VERSION(5, 10, 0)
+#include "trace.h"
 #endif
 
 struct waltgov_tunables {
@@ -98,11 +112,19 @@ struct waltgov_policy {
 };
 
 struct waltgov_cpu {
-struct update_util_data	update_util;
+#if LINUX_VERSION_CODE > KERNEL_VERSION(5, 10, 0)
+	struct waltgov_callback	cb;
+#else
+	struct update_util_data	update_util;
+#endif
 	struct waltgov_policy	*wg_policy;
 	unsigned int		cpu;
 
-struct sched_walt_cpu_load walt_load;
+#if LINUX_VERSION_CODE > KERNEL_VERSION(5, 4, 0)
+	struct walt_cpu_load	walt_load;
+#else
+	struct sched_walt_cpu_load walt_load;
+#endif
 
 	unsigned long		util;
 	unsigned int		flags;
@@ -517,7 +539,11 @@ static inline unsigned long walt_map_util_freq(unsigned long util,
 	unsigned int shift = wg_policy->tunables->target_load_shift;
 
 	if (util >= wg_policy->tunables->target_load_thresh &&
-	    !cpu_rq(cpu)->rt.rt_nr_running)
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 19, 0)
+	    cpu_util_rt(cpu) < (cap >> 2))
+#else
+	    cpu_util_rt(cpu_rq(cpu)) < (cap >> 2))
+#endif
 		return max(
 			(fmax + (fmax >> shift)) * util,
 			(fmax + (fmax >> 2)) * wg_policy->tunables->target_load_thresh
@@ -565,7 +591,12 @@ static unsigned int get_next_freq(struct waltgov_policy *wg_policy,
 			freq = wg_policy->tunables->adaptive_high_freq;
 	}
 
-trace_sugov_next_freq(policy->cpu, util, max, freq);
+#if LINUX_VERSION_CODE > KERNEL_VERSION(5, 10, 0)
+	trace_waltgov_next_freq(policy->cpu, util, max, raw_freq, freq, policy->min, policy->max,
+				wg_policy->cached_raw_freq, wg_policy->need_freq_update);
+#else
+	trace_sugov_next_freq(policy->cpu, util, max, freq);
+#endif
 
 	if (wg_policy->cached_raw_freq && freq == wg_policy->cached_raw_freq &&
 		!wg_policy->need_freq_update)
@@ -584,7 +615,7 @@ trace_sugov_next_freq(policy->cpu, util, max, freq);
 
 /*
 extern long
-long schedtune_cpu_margin(unsigned long util, int cpu);
+schedtune_cpu_margin_with(unsigned long util, int cpu, struct task_struct *p);
 */
 /*
  * This function computes an effective utilization for the given CPU, to be
@@ -646,7 +677,7 @@ unsigned long walt_cpu_util(int cpu, unsigned long util_cfs,
 	util = util_cfs + cpu_util_rt(rq);
 	if (type == FREQUENCY_UTIL)
 /*#ifdef CONFIG_SCHED_TUNE
-		util += schedtune_cpu_margin(util, cpu);
+		util += schedtune_cpu_margin_with(util, cpu, p);
 #else*/
 		util = uclamp_rq_util_with(rq, util, p);
 //#endif
@@ -737,12 +768,21 @@ static unsigned long waltgov_get_util(struct waltgov_cpu *wg_cpu)
 	wg_cpu->max = max;
 	wg_cpu->bw_dl = cpu_bw_dl(rq);
 #ifdef CONFIG_SCHED_TUNE
-	util = min(rq->cfs.avg.util_avg, max);
+	util = cpu_util_cfs(rq);
 #else
-	util = cpu_util_freq(wg_cpu->cpu, &wg_cpu->walt_load);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 4, 0)
+	util = cpu_util_freq(wg_cpu->cpu, NULL) - cpu_util_rt(rq);
+#else
+	util = cpu_util_freq_walt(wg_cpu->cpu, &wg_cpu->walt_load);
+#endif
 #endif
 
-	return min(max, util);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
+	return walt_cpu_util(wg_cpu->cpu, util, max,
+				  FREQUENCY_UTIL, NULL);
+#else
+	return uclamp_rq_util_with(rq, util, NULL);
+#endif
 }
 #endif
 
@@ -1096,9 +1136,18 @@ static void waltgov_update_freq(struct update_util_data *hook, u64 time,
 	ignore_dl_rate_limit(wg_cpu, wg_policy);
 #endif
 
-trace_sugov_util_update(wg_cpu->cpu, wg_cpu->util, wg_policy->avg_cap,
-			wg_cpu->max, wg_cpu->walt_load.nl,
-			wg_cpu->walt_load.pl, flags);
+#if LINUX_VERSION_CODE > KERNEL_VERSION(5, 10, 0)
+	trace_waltgov_util_update(wg_cpu->cpu, wg_cpu->util, wg_policy->avg_cap,
+#else
+	trace_sugov_util_update(wg_cpu->cpu, wg_cpu->util, wg_policy->avg_cap,
+#endif
+				wg_cpu->max, wg_cpu->walt_load.nl,
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0)
+				wg_cpu->walt_load.pl, flags);
+#else
+				wg_cpu->walt_load.pl,
+				wg_cpu->walt_load.rtgb_active, flags);
+#endif
 
 	if (waltgov_should_update_freq(wg_policy, time) &&
 #if LINUX_VERSION_CODE > KERNEL_VERSION(5, 10, 0)
@@ -1398,9 +1447,13 @@ static ssize_t target_loads_show(struct gov_attr_set *attr_set, char *buf)
 	for (i = 0; i < tunables->ntarget_loads; i++) {
 		list_for_each_entry(wg_policy, &attr_set->policy_list, tunables_hook) {
 			if (i & 0x1)
-				tmp = (wg_policy->policy->cpuinfo.max_freq +
-					 (wg_policy->policy->cpuinfo.max_freq >> 2)) *
-					tunables->target_loads[i] / wg_policy->max;
+				tmp = map_util_freq(tunables->target_loads[i],
+							wg_policy->policy->cpuinfo.max_freq,
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0)
+							wg_policy->max);
+#else
+							wg_policy->max,wg_policy->tunables->exp_util);
+#endif
 			else
 				tmp = tunables->target_loads[i];
 		}
@@ -1744,13 +1797,6 @@ static int waltgov_init(struct cpufreq_policy *policy)
 
 	gov_attr_set_init(&tunables->attr_set, &wg_policy->tunables_hook);
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
-	tunables->up_rate_limit_us = 0;
-	tunables->down_rate_limit_us = 0;
-	tunables->pl = false;
-	tunables->exp_util = false;
-	tunables->adaptive_low_freq = 0;
-	tunables->adaptive_high_freq = 0;
-	tunables->hispeed_freq = 0;
 	spin_lock_init(&tunables->target_loads_lock);
 	tunables->target_loads = default_target_loads;
 	tunables->ntarget_loads = ARRAY_SIZE(default_target_loads);
@@ -1925,6 +1971,9 @@ static void waltgov_limits(struct cpufreq_policy *policy)
 static struct cpufreq_governor walt_gov = {
 	.name			= "walt",
 	.owner			= THIS_MODULE,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 0) && LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0))
+	.dynamic_switching	= true,
+#endif
 	.init			= waltgov_init,
 	.exit			= waltgov_exit,
 	.start			= waltgov_start,
@@ -1939,8 +1988,19 @@ struct cpufreq_governor *cpufreq_default_governor(void)
 }
 #endif
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0)
 static int __init waltgov_register(void)
 {
 	return cpufreq_register_governor(&walt_gov);
 }
 fs_initcall(waltgov_register);
+#else
+#if LINUX_VERSION_CODE > KERNEL_VERSION(5, 10, 0)
+int gwaltgov_register(void)
+{
+	return cpufreq_register_governor(&game_walt_gov);
+}
+#else
+cpufreq_governor_init(walt_gov);
+#endif
+#endif
