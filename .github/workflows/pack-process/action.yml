@@ -17,23 +17,7 @@ runs:
           if [[ "${{ env.AK3_SOURCE }}" =~ "osm0sis" ]]; then
             sed -i 's/ExampleKernel by osm0sis @ xda-developers/Elfa v1/g' AnyKernel3/anykernel.sh
             # Elfa flash banner (insert ui_print art before properties)
-            python3 - <<'PYEOF'
-            fn = 'AnyKernel3/anykernel.sh'
-            s = open(fn).read()
-            anchor = 'properties() { ' + chr(39)
-            assert anchor in s
-            art = [
-                '        // -////-   //      ///////  //       //',
-                '        // //    // //     //       //       //',
-                '        // ////-  //      /////    ///////  // //',
-                '        // //     //      //       //       //',
-                '        // -////- //////  ///////  //       //',
-            ]
-            credit = ['', '', 'Elfa v1', 'By YaN', '@YN_XD']
-            banner = chr(10) + chr(10).join('ui_print "' + x + '"' for x in art + credit) + chr(10)
-            s = s.replace(anchor, banner + anchor, 1)
-            open(fn, 'w').write(s)
-            PYEOF
+            python3 -c "import sys;fn='AnyKernel3/anykernel.sh';s=open(fn).read();anchor='properties() { '+chr(39);assert anchor in s;art=['        // -////-   //      ///////  //       //','        // //    // //     //       //       //','        // ////-  //      /////    ///////  // //','        // //     //      //       //       //','        // -////- //////  ///////  //       //'];credit=['','','Elfa v1','By YaN','@YN_XD'];banner=chr(10)+chr(10).join('ui_print '+chr(34)+x+chr(34) for x in art+credit)+chr(10);s=s.replace(anchor,banner+anchor,1);open(fn,'w').write(s)"
             sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
             sed -i 's!BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;!BLOCK=boot;!g' AnyKernel3/anykernel.sh
             sed -i 's/IS_SLOT_DEVICE=0;/IS_SLOT_DEVICE=0;/g' AnyKernel3/anykernel.sh
