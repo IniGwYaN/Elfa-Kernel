@@ -118,6 +118,7 @@
 				pins = "gpio32";
 				drive-strength = <2>;
 				bias-disable;
+				bias-pull-down;
 				output-low;
 			};
 		};
@@ -131,6 +132,7 @@
 			config {
 				pins = "gpio31";
 				drive-strength = <2>;
+				bias-disable;
 				bias-pull-down;
 				input-enable;
 			};

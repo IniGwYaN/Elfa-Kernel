@@ -18,17 +18,7 @@ runs:
             sed -i 's/ExampleKernel by osm0sis @ xda-developers/Elfa v1/g' AnyKernel3/anykernel.sh
             # Elfa flash banner (insert ui_print art before properties)
             # Elfa flash banner: AnyKernel3 prints ./banner file via ui_printfile if present
-            printf '%s' '        // -////-   //      ///////  //       //
-        // //    // //     //       //       //
-        // ////-  //      /////    ///////  // //
-        // //     //      //       //       //
-        // -////- //////  ///////  //       //
-
-
-Elfa v1
-By YaN
-@YN_XD
-' > AnyKernel3/banner
+            printf '        // -////-   //      ///////  //       //\n        // //    // //     //       //       //\n        // ////-  //      /////    ///////  // //\n        // //     //      //       //       //\n        // -////- //////  ///////  //       //\n\n\nElfa v1\nBy YaN\n@YN_XD\n' > AnyKernel3/banner
             sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
             sed -i 's!BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;!BLOCK=boot;!g' AnyKernel3/anykernel.sh
             sed -i 's/IS_SLOT_DEVICE=0;/IS_SLOT_DEVICE=0;/g' AnyKernel3/anykernel.sh
