@@ -18,26 +18,21 @@ runs:
             sed -i 's/ExampleKernel by osm0sis @ xda-developers/Elfa v1/g' AnyKernel3/anykernel.sh
             # Elfa flash banner (insert ui_print art before properties)
             python3 - <<'PYEOF'
-            fn = "AnyKernel3/anykernel.sh"
+            fn = 'AnyKernel3/anykernel.sh'
             s = open(fn).read()
-            anchor = "properties() { '"
+            anchor = 'properties() { ' + chr(39)
             assert anchor in s
-            banner = (
-                "\n"
-                "# Elfa art (Sub-Zero, rakko.tools)\n"
-                "ui_print \"      // -////-   //      ///////  //       //\\\"\n"
-                "ui_print \"      // //    // //     //       //       // \\"\n"
-                "ui_print \"      // ////-  //      /////    ///////  // //\"\n"
-                "ui_print \"      // //     //      //       //       // \\"\n"
-                "ui_print \"      // -////- //////  ///////  //       // \\"\n"
-                "ui_print \"\"\n"
-                "ui_print \"\"\n"
-                "ui_print \"Elfa v1\"\n"
-                "ui_print \"By YaN\"\n"
-                "ui_print \"@YN_XD\"\n"
-            )
+            art = [
+                '        // -////-   //      ///////  //       //',
+                '        // //    // //     //       //       //',
+                '        // ////-  //      /////    ///////  // //',
+                '        // //     //      //       //       //',
+                '        // -////- //////  ///////  //       //',
+            ]
+            credit = ['', '', 'Elfa v1', 'By YaN', '@YN_XD']
+            banner = chr(10) + chr(10).join('ui_print "' + x + '"' for x in art + credit) + chr(10)
             s = s.replace(anchor, banner + anchor, 1)
-            open(fn, "w").write(s)
+            open(fn, 'w').write(s)
             PYEOF
             sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
             sed -i 's!BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;!BLOCK=boot;!g' AnyKernel3/anykernel.sh
