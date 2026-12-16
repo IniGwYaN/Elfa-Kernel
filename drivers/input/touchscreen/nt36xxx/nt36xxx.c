@@ -1688,12 +1688,6 @@ static int32_t nvt_ts_probe(struct i2c_client *client, const struct i2c_device_i
 
 #if WAKEUP_GESTURE
 	ts->gesture_enabled = 1;
-#ifdef CONFIG_HAS_EARLYSUSPEND
-	ts->early_suspend.level = EARLY_SUSPEND_LEVEL_BLANK_SCREEN + 1;
-	ts->early_suspend.suspend = nvt_ts_early_suspend;
-	ts->early_suspend.resume = nvt_ts_late_resume;
-	register_early_suspend(&ts->early_suspend);
-#endif
 #endif
 	ts->client = client;
 	i2c_set_clientdata(client, ts);

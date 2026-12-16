@@ -766,7 +766,10 @@ static int dsi_panel_power_off(struct dsi_panel *panel)
 
 	dsi_panel_exd_disable(panel);
 
-/* removed panel_reset_skip for gesture stability */
+	if (g_panel->panel_reset_skip) {
+			pr_info("%s: panel reset skip\n", __func__);
+			return rc;
+	}
 
 	if (!panel->off_keep_reset) {
 		if (gpio_is_valid(panel->reset_config.reset_gpio))
