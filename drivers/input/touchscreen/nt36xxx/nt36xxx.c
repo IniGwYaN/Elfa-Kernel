@@ -1686,6 +1686,9 @@ static int32_t nvt_ts_probe(struct i2c_client *client, const struct i2c_device_i
 		return -ENOMEM;
 	}
 
+#if WAKEUP_GESTURE
+	ts->gesture_enabled = 1;
+#endif
 	ts->client = client;
 	i2c_set_clientdata(client, ts);
 
