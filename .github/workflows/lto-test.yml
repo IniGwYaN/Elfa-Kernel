@@ -28,13 +28,13 @@ on:
 
       profile:
 
-        type: string
+        type: choice
 
-        required: false
+        description: Varian GPU/UV
 
-        default: ''
+        options: [gpu710, gpu804, gpu824, gpu834, gpu844]
 
-        description: Folder variants untuk GPU/UV (kosong = stok)
+        default: gpu710
 
   workflow_call:
 
