@@ -16,15 +16,14 @@ runs:
 
           if [[ "${{ env.AK3_SOURCE }}" =~ "osm0sis" ]]; then
             KSTR="Elfa v1"
-            if [[ -f "$GITHUB_WORKSPACE/misc/flash_kernelstring.txt" ]]; then
-              KSTR=$(head -n1 "$GITHUB_WORKSPACE/misc/flash_kernelstring.txt")
+            BANNER="$GITHUB_WORKSPACE/misc/flash_banner.txt"
+            if [[ -f "$BANNER" ]]; then
+              KSTR=$(head -n1 "$BANNER")
+              tail -n +2 "$BANNER" > AnyKernel3/banner
+            else
+              printf 'By YaN\n@YN_XD\n' > AnyKernel3/banner
             fi
             sed -i "s|ExampleKernel by osm0sis @ xda-developers|${KSTR}|g" AnyKernel3/anykernel.sh
-            if [[ -f "$GITHUB_WORKSPACE/misc/flash_banner.txt" ]]; then
-              cp -f "$GITHUB_WORKSPACE/misc/flash_banner.txt" AnyKernel3/banner
-            else
-              printf 'Elfa v1\nBy YaN\n@YN_XD\n' > AnyKernel3/banner
-            fi
             sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
             sed -i 's!BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;!BLOCK=boot;!g' AnyKernel3/anykernel.sh
             sed -i 's/IS_SLOT_DEVICE=0;/IS_SLOT_DEVICE=0;/g' AnyKernel3/anykernel.sh
