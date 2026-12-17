@@ -188,6 +188,7 @@ static void dsi_bridge_pre_enable(struct drm_bridge *bridge)
 	struct drm_device *dev = bridge->dev;
 	struct sde_connector *c_conn = to_sde_connector(c_bridge->display->drm_conn);
 	int event = 0;
+	bool skip_notify = false;
 
 	if (dev->doze_state == DRM_BLANK_POWERDOWN) {
 		dev->doze_state = DRM_BLANK_UNBLANK;
@@ -197,6 +198,11 @@ static void dsi_bridge_pre_enable(struct drm_bridge *bridge)
 	event = dev->doze_state;
 
 	g_notify_data.data = &event;
+
+	if (dev->doze_state == DRM_BLANK_LP1 || dev->doze_state == DRM_BLANK_LP2) {
+		pr_info("%s doze LP, skip notifier\n", __func__);
+		skip_notify = true;
+	}
 
 	if (!bridge) {
 		pr_err("Invalid params\n");
@@ -219,7 +225,8 @@ static void dsi_bridge_pre_enable(struct drm_bridge *bridge)
 		dev->fp_quickon = false;
 	}
 
-	drm_notifier_call_chain(DRM_EARLY_EVENT_BLANK, &g_notify_data);
+	if (!skip_notify)
+		drm_notifier_call_chain(DRM_EARLY_EVENT_BLANK, &g_notify_data);
 	/* By this point mode should have been validated through mode_fixup */
 	rc = dsi_display_set_mode(c_bridge->display,
 			&(c_bridge->dsi_mode), 0x0);
@@ -254,7 +261,8 @@ static void dsi_bridge_pre_enable(struct drm_bridge *bridge)
 		(void)dsi_display_unprepare(c_bridge->display);
 	}
 
-	drm_notifier_call_chain(DRM_EVENT_BLANK, &g_notify_data);
+	if (!skip_notify)
+		drm_notifier_call_chain(DRM_EVENT_BLANK, &g_notify_data);
 
 	SDE_ATRACE_END("dsi_display_enable");
 	SDE_ATRACE_END("dsi_bridge_pre_enable");
