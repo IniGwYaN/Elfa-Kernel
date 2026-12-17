@@ -126,6 +126,12 @@ env:
 
   ROM_TEXT : "lineage20_a13-lto"
 
+  KBUILD_BUILD_USER : "root"
+
+  KBUILD_BUILD_HOST : "YAN_XD"
+
+  KBUILD_BUILD_VERSION : "ByYAN"
+
   VARIANT: "${{ inputs.variant }}"
 
   PYTHON_VERSION: "3"
