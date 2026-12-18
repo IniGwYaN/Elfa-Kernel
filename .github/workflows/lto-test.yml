@@ -288,7 +288,11 @@ jobs:
 
           FILES="vendor/xiaomi/beryllium.config"
 
-          if [[ "${{ inputs.lto }}" != "off" ]]; then
+          if [[ "${{ inputs.lto }}" == "off" ]]; then
+
+            FILES="$FILES,vendor/xiaomi/nolto.config"
+
+          else
 
             FILES="$FILES,vendor/xiaomi/lto.config"
 
