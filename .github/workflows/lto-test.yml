@@ -64,7 +64,7 @@ on:
 
         options: [elfa, stock]
 
-        default: stock
+        default: elfa
 
       susfs:
 
@@ -91,6 +91,16 @@ on:
         type: choice
 
         description: Kernel low memory killer
+
+        options: ['on', 'off']
+
+        default: 'on'
+
+      swap:
+
+        type: choice
+
+        description: ZRAM swap
 
         options: ['on', 'off']
 
@@ -365,6 +375,12 @@ jobs:
           if [[ "${{ inputs.lmk }}" == "off" ]]; then
 
             FILES="$FILES,vendor/xiaomi/noklmk.config"
+
+          fi
+
+          if [[ "${{ inputs.swap }}" == "off" ]]; then
+
+            FILES="$FILES,vendor/xiaomi/noswap.config"
 
           fi
 
