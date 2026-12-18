@@ -66,6 +66,16 @@ on:
 
         default: elfa
 
+      susfs:
+
+        type: choice
+
+        description: SUSFS hooks
+
+        options: ['on', 'off']
+
+        default: 'on'
+
   workflow_call:
 
     inputs:
@@ -317,6 +327,12 @@ jobs:
           if [[ "${{ inputs.sched }}" == "stock" ]]; then
 
             FILES="$FILES,vendor/xiaomi/sched-stock.config"
+
+          fi
+
+          if [[ "${{ inputs.susfs }}" == "off" ]]; then
+
+            FILES="$FILES,vendor/xiaomi/nosusfs.config"
 
           fi
 
