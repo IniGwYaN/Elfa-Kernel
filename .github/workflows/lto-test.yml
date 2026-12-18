@@ -64,7 +64,7 @@ on:
 
         options: [elfa, stock]
 
-        default: stock
+        default: elfa
 
   workflow_call:
 
