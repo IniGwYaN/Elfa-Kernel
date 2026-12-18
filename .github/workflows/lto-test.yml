@@ -76,6 +76,16 @@ on:
 
         default: 'on'
 
+      tcp:
+
+        type: choice
+
+        description: Default TCP congestion control
+
+        options: [bbr3, cubic]
+
+        default: bbr3
+
   workflow_call:
 
     inputs:
@@ -333,6 +343,12 @@ jobs:
           if [[ "${{ inputs.susfs }}" == "off" ]]; then
 
             FILES="$FILES,vendor/xiaomi/nosusfs.config"
+
+          fi
+
+          if [[ "${{ inputs.tcp }}" == "cubic" ]]; then
+
+            FILES="$FILES,vendor/xiaomi/tcp-cubic.config"
 
           fi
 
