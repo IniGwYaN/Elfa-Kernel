@@ -42,7 +42,7 @@ on:
 
         description: Full LTO
 
-        options: [on, off]
+        options: ['on', 'off']
 
         default: 'on'
 
