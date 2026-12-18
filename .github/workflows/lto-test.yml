@@ -36,6 +36,16 @@ on:
 
         default: gpu710
 
+      lto:
+
+        type: choice
+
+        description: Full LTO
+
+        options: [on, off]
+
+        default: 'on'
+
   workflow_call:
 
     inputs:
@@ -259,6 +269,18 @@ jobs:
           . $GITHUB_WORKSPACE/VERSIONS.env
 
           set +a
+
+      - name: Select LTO
+
+        shell: bash
+
+        run: |
+
+          if [[ "${{ inputs.lto }}" == "off" ]]; then
+
+            echo "MERGE_CONFIG_FILES=vendor/xiaomi/beryllium.config" >> $GITHUB_ENV
+
+          fi
 
       - name: Compilation environment preparation
 
