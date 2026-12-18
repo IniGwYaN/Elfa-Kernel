@@ -56,6 +56,16 @@ on:
 
         default: tuned
 
+      sched:
+
+        type: choice
+
+        description: Scheduler extras (BORE/input boost)
+
+        options: [elfa, stock]
+
+        default: elfa
+
   workflow_call:
 
     inputs:
@@ -301,6 +311,12 @@ jobs:
           if [[ "${{ inputs.ram }}" == "stock" ]]; then
 
             FILES="$FILES,vendor/xiaomi/ram-stock.config"
+
+          fi
+
+          if [[ "${{ inputs.sched }}" == "stock" ]]; then
+
+            FILES="$FILES,vendor/xiaomi/sched-stock.config"
 
           fi
 
