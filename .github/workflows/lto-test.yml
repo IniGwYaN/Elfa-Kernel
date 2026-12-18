@@ -106,6 +106,16 @@ on:
 
         default: 'on'
 
+      gpuextra:
+
+        type: choice
+
+        description: GPU BW monitor + devfreq boost
+
+        options: ['on', 'off']
+
+        default: 'on'
+
   workflow_call:
 
     inputs:
@@ -381,6 +391,12 @@ jobs:
           if [[ "${{ inputs.swap }}" == "off" ]]; then
 
             FILES="$FILES,vendor/xiaomi/noswap.config"
+
+          fi
+
+          if [[ "${{ inputs.gpuextra }}" == "off" ]]; then
+
+            FILES="$FILES,vendor/xiaomi/gpu-nobw.config"
 
           fi
 
