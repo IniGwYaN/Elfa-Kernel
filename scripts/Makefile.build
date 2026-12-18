@@ -510,10 +510,16 @@ else
 endif
 
 # If the list of objects to link is empty, just create an empty built-in.o
+ifeq ($(CONFIG_LTO_CLANG),y)
 cmd_link_o_target = $(if $(strip $(obj-y)),\
 		      $(cmd_make_builtin) $@ @$@.rsp $(cmd_secanalysis) \
 		      $(cmd_secanalysis),\
 		      $(cmd_make_empty_builtin) $@)
+else
+cmd_link_o_target = $(if $(strip $(obj-y)),\
+		      $(cmd_make_builtin) $@ $(filter $(obj-y), $^) $(cmd_secanalysis),\
+		      $(cmd_make_empty_builtin) $@)
+endif
 
 $(builtin-target): $(obj-y) FORCE
 	$(call if_changed,link_o_target)
