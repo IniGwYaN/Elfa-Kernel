@@ -46,6 +46,16 @@ on:
 
         default: 'on'
 
+      ram:
+
+        type: choice
+
+        description: RAM tuning (MGLRU/compaction/zram)
+
+        options: [tuned, stock]
+
+        default: tuned
+
   workflow_call:
 
     inputs:
@@ -270,17 +280,27 @@ jobs:
 
           set +a
 
-      - name: Select LTO
+      - name: Select build options
 
         shell: bash
 
         run: |
 
-          if [[ "${{ inputs.lto }}" == "off" ]]; then
+          FILES="vendor/xiaomi/beryllium.config"
 
-            echo "MERGE_CONFIG_FILES=vendor/xiaomi/beryllium.config" >> $GITHUB_ENV
+          if [[ "${{ inputs.lto }}" != "off" ]]; then
+
+            FILES="$FILES,vendor/xiaomi/lto.config"
 
           fi
+
+          if [[ "${{ inputs.ram }}" == "stock" ]]; then
+
+            FILES="$FILES,vendor/xiaomi/ram-stock.config"
+
+          fi
+
+          echo "MERGE_CONFIG_FILES=$FILES" >> $GITHUB_ENV
 
       - name: Compilation environment preparation
 
