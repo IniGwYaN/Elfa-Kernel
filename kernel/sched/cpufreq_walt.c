@@ -540,7 +540,7 @@ static inline unsigned long walt_map_util_freq(unsigned long util,
 
 	if (util >= wg_policy->tunables->target_load_thresh &&
 #if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 19, 0)
-	    cpu_util_rt(cpu_rq(cpu)) < (cap >> 2))
+	    cpu_util_rt(cpu) < (cap >> 2))
 #else
 	    cpu_util_rt(cpu_rq(cpu)) < (cap >> 2))
 #endif
