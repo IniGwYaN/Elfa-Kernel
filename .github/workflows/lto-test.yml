@@ -116,6 +116,16 @@ on:
 
         default: 'on'
 
+      iosched:
+
+        type: choice
+
+        description: Default I/O scheduler
+
+        options: [maple, cfq]
+
+        default: maple
+
   workflow_call:
 
     inputs:
@@ -397,6 +407,12 @@ jobs:
           if [[ "${{ inputs.gpuextra }}" == "off" ]]; then
 
             FILES="$FILES,vendor/xiaomi/gpu-nobw.config"
+
+          fi
+
+          if [[ "${{ inputs.iosched }}" == "cfq" ]]; then
+
+            FILES="$FILES,vendor/xiaomi/cfq.config"
 
           fi
 
