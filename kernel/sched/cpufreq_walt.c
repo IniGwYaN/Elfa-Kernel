@@ -1774,6 +1774,9 @@ static int waltgov_init(struct cpufreq_policy *policy)
 	if (policy->governor_data)
 		return -EBUSY;
 
+	sysctl_sched_use_walt_cpu_util = 1;
+	sysctl_sched_use_walt_task_util = 1;
+
 	cpufreq_enable_fast_switch(policy);
 
 	if (policy->fast_switch_possible && !policy->fast_switch_enabled)

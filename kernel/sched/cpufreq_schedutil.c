@@ -978,6 +978,10 @@ static int sugov_init(struct cpufreq_policy *policy)
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = 0;
 
+	/* schedutil drives PELT; WALT is only for the walt governor */
+	sysctl_sched_use_walt_cpu_util = 0;
+	sysctl_sched_use_walt_task_util = 0;
+
 	tunables->iowait_boost_enable = false;
 	tunables->exp_util = false;
 
