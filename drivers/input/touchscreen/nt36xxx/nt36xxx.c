@@ -1824,6 +1824,7 @@ static int32_t nvt_ts_probe(struct i2c_client *client, const struct i2c_device_i
 			NVT_ERR("request irq failed. ret=%d\n", ret);
 			goto err_int_request_failed;
 		} else {
+			irq_set_affinity(ts->client->irq, cpu_perf_mask);
 			nvt_irq_enable(false);
 			NVT_LOG("request irq %d succeed\n", client->irq);
 		}
@@ -2253,6 +2254,7 @@ static int nvt_drm_notifier_callback(struct notifier_block *self, unsigned long 
 		if (event == DRM_EARLY_EVENT_BLANK) {
 			if (*blank == DRM_BLANK_POWERDOWN) {
 				NVT_LOG("event=%lu, *blank=%d\n", event, *blank);
+				irq_set_affinity(ts->client->irq, cpumask_of(0));
 #if WAKEUP_GESTURE
 				if (bTouchIsAwake) {
 					nvt_enable_reg(ts, true);
@@ -2264,6 +2266,7 @@ static int nvt_drm_notifier_callback(struct notifier_block *self, unsigned long 
 		} else if (event == DRM_EVENT_BLANK) {
 			if (*blank == DRM_BLANK_UNBLANK) {
 				NVT_LOG("event=%lu, *blank=%d\n", event, *blank);
+				irq_set_affinity(ts->client->irq, cpu_perf_mask);
 #if WAKEUP_GESTURE
 				if (!bTouchIsAwake) {
 					nvt_ts_resume(&ts->client->dev);
