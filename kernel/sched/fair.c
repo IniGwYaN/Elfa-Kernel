@@ -4998,16 +4998,6 @@ static inline void hrtick_update(struct rq *rq)
 
 #ifdef CONFIG_SMP
 static unsigned long capacity_orig_of(int cpu);
-static unsigned long cpu_util(int cpu);
-#endif
-
-/*
- * The enqueue_task method is called before nr_running is
- * increased. Here we update the fair scheduling stats and
- * then put the task into the rbtree:
- */
-static void
-
 /*
  * Utilization estimation (util_est).
  *
@@ -5080,6 +5070,15 @@ done:
 	WRITE_ONCE(se->avg.util_est, ewma);
 }
 
+static unsigned long cpu_util(int cpu);
+#endif
+
+/*
+ * The enqueue_task method is called before nr_running is
+ * increased. Here we update the fair scheduling stats and
+ * then put the task into the rbtree:
+ */
+static void
 enqueue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 {
 	struct cfs_rq *cfs_rq;
