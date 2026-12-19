@@ -1921,6 +1921,8 @@ static inline unsigned long task_util(struct task_struct *p)
  * capacity_orig) as it useful for predicting the capacity required after task
  * migrations (scheduler-driven DVFS).
  */
+#define UTIL_EST_WEIGHT_SHIFT	2
+
 static inline unsigned long __cpu_util(int cpu, int delta)
 {
 	u64 util = cpu_rq(cpu)->cfs.avg.util_avg;
@@ -1931,8 +1933,10 @@ static inline unsigned long __cpu_util(int cpu, int delta)
 		util = cpu_rq(cpu)->walt_stats.cumulative_runnable_avg;
 		util = div64_u64(util,
 				 sched_ravg_window >> SCHED_CAPACITY_SHIFT);
-	}
+	} else
 #endif
+		util = max_t(u64, util,
+			     READ_ONCE(cpu_rq(cpu)->cfs.avg.util_est));
 	delta += util;
 	if (delta < 0)
 		return 0;
