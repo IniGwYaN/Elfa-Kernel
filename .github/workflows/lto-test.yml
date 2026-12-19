@@ -32,7 +32,7 @@ on:
 
         description: Varian GPU/UV
 
-        options: [gpu710, gpu804, gpu824, gpu834, gpu844]
+        options: [gpu710, gpu804, gpu824, gpu834, gpu844, test-bore-off]
 
         default: gpu710
 
