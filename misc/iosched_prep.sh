@@ -6,7 +6,9 @@ cd "$GITHUB_WORKSPACE/device_kernel"
 echo "[+] CWD: $(pwd)"
 echo "[+] ls Patches:"; ls Patches/ 2>/dev/null | head -5 || echo "  (tidak ada Patches/)"
 # Maple from vendored local copy (cari di beberapa lokasi)
-if [[ -f "Patches/maple-iosched.c" ]]; then
+if [[ -f "block/maple-iosched.c" ]]; then
+  echo "[+] maple in-tree, skip"
+elif [[ -f "Patches/maple-iosched.c" ]]; then
   cp Patches/maple-iosched.c block/maple-iosched.c
 elif [[ -f "$GITHUB_WORKSPACE/Patches/maple-iosched.c" ]]; then
   cp "$GITHUB_WORKSPACE/Patches/maple-iosched.c" block/maple-iosched.c
@@ -16,6 +18,7 @@ else
 fi
 IB="https://raw.githubusercontent.com/negrroo/LawRun_xiaomi_sdm845_CAF/HEAD/block"
 for f in anxiety-iosched.c zen-iosched.c tripndroid-iosched.c fiops-iosched.c sio-iosched.c; do
+  [[ -f "block/$f" ]] && continue
   curl -fsSL "$IB/$f" -o "block/$f" || echo "warning: failed to fetch $f"
 done
 grep -q 'IOSCHED_MAPLE' block/Kconfig.iosched || cat >> block/Kconfig.iosched <<'KCFG'
