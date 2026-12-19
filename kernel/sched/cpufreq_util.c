@@ -7,7 +7,6 @@
 
 #include <linux/cpufreq.h>
 #include <linux/sched/cpufreq.h>
-#include <linux/sched/topology.h>
 
 #include "sched.h"
 
