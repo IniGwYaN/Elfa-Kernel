@@ -1885,6 +1885,16 @@ static inline unsigned long capacity_orig_of(int cpu)
 
 extern bool walt_disabled;
 
+static inline int sched_idle_rq(struct rq *rq)
+{
+	return rq->nr_running == rq->cfs.h_nr_running;
+}
+
+static inline int sched_idle_cpu(int cpu)
+{
+	return sched_idle_rq(cpu_rq(cpu));
+}
+
 #define UTIL_EST_WEIGHT_SHIFT	2
 #define UTIL_AVG_UNCHANGED	0x80000000U
 
