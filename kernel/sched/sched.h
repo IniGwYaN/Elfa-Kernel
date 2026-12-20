@@ -1922,6 +1922,7 @@ static inline unsigned long task_util(struct task_struct *p)
  * migrations (scheduler-driven DVFS).
  */
 #define UTIL_EST_WEIGHT_SHIFT	2
+#define UTIL_AVG_UNCHANGED	0x80000000U
 
 static inline unsigned long __cpu_util(int cpu, int delta)
 {

@@ -3029,6 +3029,8 @@ __update_load_avg(u64 now, int cpu, struct sched_avg *sa,
 				div_u64(cfs_rq->runnable_load_sum, LOAD_AVG_MAX);
 		}
 		sa->util_avg = sa->util_sum / LOAD_AVG_MAX;
+		if (sa->util_est & UTIL_AVG_UNCHANGED)
+			sa->util_est &= ~UTIL_AVG_UNCHANGED;
 	}
 
 	return decayed;
@@ -5009,7 +5011,7 @@ static unsigned long capacity_orig_of(int cpu);
 
 static inline unsigned long _task_util_est(struct task_struct *p)
 {
-	return READ_ONCE(p->se.avg.util_est);
+	return READ_ONCE(p->se.avg.util_est) & ~UTIL_AVG_UNCHANGED;
 }
 
 static inline unsigned long task_util_est(struct task_struct *p)
@@ -5051,6 +5053,14 @@ static inline void util_est_update(struct sched_entity *se)
 		return;
 
 	ewma = READ_ONCE(se->avg.util_est);
+
+	/*
+	 * If the PELT values have not changed since enqueue time,
+	 * skip the util_est update.
+	 */
+	if (ewma & UTIL_AVG_UNCHANGED)
+		return;
+
 	dequeued = READ_ONCE(se->avg.util_avg);
 
 	/* Reset on utilization increases, smooth decreases only. */
@@ -5067,6 +5077,7 @@ static inline void util_est_update(struct sched_entity *se)
 	ewma -= last_ewma_diff;
 	ewma >>= UTIL_EST_WEIGHT_SHIFT;
 done:
+	ewma |= UTIL_AVG_UNCHANGED;
 	WRITE_ONCE(se->avg.util_est, ewma);
 }
 
