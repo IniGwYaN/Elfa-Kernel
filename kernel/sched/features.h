@@ -110,3 +110,6 @@ SCHED_FEAT(FBT_STRICT_ORDER, false)
  * OFF: schedtune.prefer_idle is honored as is.
  */
 SCHED_FEAT(EAS_USE_NEED_IDLE, true)
+
+/* Estimated utilization of enqueued tasks */
+SCHED_FEAT(UTIL_EST, true)

@@ -770,6 +770,8 @@ struct rq {
 	unsigned int clock_skip_update;
 	u64 clock;
 	u64 clock_task;
+	u64 clock_pelt;
+	u64 lost_idle_time;
 
 	atomic_t nr_iowait;
 
@@ -798,6 +800,7 @@ struct rq {
 	u64 age_stamp;
 	u64 idle_stamp;
 	u64 avg_idle;
+	struct sched_avg avg_irq;
 
 	/* This is used to determine avg_idle's max value */
 	u64 max_idle_balance_cost;
@@ -927,6 +930,40 @@ static inline u64 rq_clock_task(struct rq *rq)
 {
 	lockdep_assert_held(&rq->lock);
 	return rq->clock_task;
+}
+
+/*
+ * The clock_pelt scales the time to reflect the effective amount of
+ * computation done during the running delta time but then sync back to
+ * clock_task when rq is idle.
+ */
+static inline void update_rq_clock_pelt(struct rq *rq, s64 delta)
+{
+	if (unlikely(!rq->curr || is_idle_task(rq->curr))) {
+		/* The rq is idle, we can sync to clock_task */
+		rq->clock_pelt = rq_clock_task(rq);
+		return;
+	}
+
+	/*
+	 * When a rq runs at a lower compute capacity, it will need
+	 * more time to do the same amount of work than at max
+	 * capacity. In order to be invariant, we scale the delta to
+	 * reflect how much work has been really done.
+	 */
+	delta = delta * (s64)arch_scale_cpu_capacity(NULL, cpu_of(rq)) >>
+		SCHED_CAPACITY_SHIFT;
+	delta = delta * (s64)arch_scale_freq_capacity(NULL, cpu_of(rq)) >>
+		SCHED_CAPACITY_SHIFT;
+
+	rq->clock_pelt += delta;
+}
+
+static inline u64 rq_clock_pelt(struct rq *rq)
+{
+	lockdep_assert_held(&rq->lock);
+
+	return rq->clock_pelt - rq->lost_idle_time;
 }
 
 #define RQCF_REQ_SKIP	0x01
@@ -1885,14 +1922,31 @@ static inline unsigned long capacity_orig_of(int cpu)
 
 extern bool walt_disabled;
 
+static inline int sched_idle_rq(struct rq *rq)
+{
+	return rq->nr_running == rq->cfs.h_nr_running;
+}
+
+static inline int sched_idle_cpu(int cpu)
+{
+	return sched_idle_rq(cpu_rq(cpu));
+}
+
+#define UTIL_EST_WEIGHT_SHIFT	2
+#define UTIL_AVG_UNCHANGED	0x80000000U
+
 static inline unsigned long task_util(struct task_struct *p)
 {
+	unsigned long est;
+
 #ifdef CONFIG_SCHED_WALT
 	if (!walt_disabled && sysctl_sched_use_walt_task_util)
 		return p->ravg.demand /
 		       (sched_ravg_window >> SCHED_CAPACITY_SHIFT);
 #endif
-	return p->se.avg.util_avg;
+	est = READ_ONCE(p->se.avg.util_est.enqueued) & ~UTIL_AVG_UNCHANGED;
+	est = max(est, (unsigned long)READ_ONCE(p->se.avg.util_est.ewma));
+	return max(p->se.avg.util_avg, est);
 }
 
 /*
@@ -1931,8 +1985,10 @@ static inline unsigned long __cpu_util(int cpu, int delta)
 		util = cpu_rq(cpu)->walt_stats.cumulative_runnable_avg;
 		util = div64_u64(util,
 				 sched_ravg_window >> SCHED_CAPACITY_SHIFT);
-	}
+	} else
 #endif
+		util = max_t(u64, util,
+			     READ_ONCE(cpu_rq(cpu)->cfs.avg.util_est.enqueued));
 	delta += util;
 	if (delta < 0)
 		return 0;
@@ -1956,6 +2012,55 @@ static inline unsigned long cpu_util_rt(struct rq *rq)
 	util = div_u64(avg, sched_avg_period() + (u64)delta);
 	util = util * SCHED_CAPACITY_SCALE / arch_scale_freq_capacity(NULL, cpu_of(rq));
 	return min(util, arch_scale_cpu_capacity(NULL, cpu_of(rq)));
+}
+
+static inline unsigned long cpu_util_irq(struct rq *rq)
+{
+	return rq->avg_irq.util_avg;
+}
+
+static inline
+unsigned long scale_irq_capacity(unsigned long util, unsigned long irq, unsigned long max)
+{
+	util *= (max - irq);
+	util /= max;
+
+	return util;
+}
+
+/*
+ * effective_cpu_util - estimate the utilization of a CPU
+ * @cpu: the CPU to estimate
+ * @util_cfs: the CFS utilization of the CPU
+ * @min: OUT, minimum utilization
+ * @max: OUT, maximum capacity of the CPU
+ *
+ * Mainline helper without uclamp and thermal pressure, neither of which
+ * is tracked for PELT on this kernel.
+ */
+static inline unsigned long
+effective_cpu_util(int cpu, unsigned long util_cfs,
+		   unsigned long *min, unsigned long *max)
+{
+	struct rq *rq = cpu_rq(cpu);
+	unsigned long util, irq;
+
+	if (min)
+		*min = 0;
+
+	*max = arch_scale_cpu_capacity(NULL, cpu);
+
+	irq = cpu_util_irq(rq);
+
+	if (unlikely(irq >= *max))
+		return *max;
+
+	util = util_cfs + cpu_util_rt(rq);
+
+	util = scale_irq_capacity(util, irq, *max);
+	util += irq;
+
+	return min(util, *max);
 }
 
 struct sched_walt_cpu_load {
@@ -1995,6 +2100,7 @@ cpu_util_freq_pelt(int cpu)
 	u64 util = rq->cfs.avg.util_avg;
 	unsigned long capacity = capacity_orig_of(cpu);
 
+	util = max_t(u64, util, READ_ONCE(rq->cfs.avg.util_est.enqueued));
 	util *= (100 + per_cpu(sched_load_boost, cpu));
 	do_div(util, 100);
 
@@ -2085,6 +2191,8 @@ static inline void sched_rt_avg_update(struct rq *rq, u64 rt_delta)
 {
 	rq->rt_avg += rt_delta * arch_scale_freq_capacity(NULL, cpu_of(rq));
 }
+
+void update_irq_load_avg(struct rq *rq, u64 running);
 #else
 static inline void sched_rt_avg_update(struct rq *rq, u64 rt_delta) { }
 static inline void sched_avg_update(struct rq *rq) { }
