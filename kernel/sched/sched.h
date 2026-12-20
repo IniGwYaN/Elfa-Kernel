@@ -770,6 +770,8 @@ struct rq {
 	unsigned int clock_skip_update;
 	u64 clock;
 	u64 clock_task;
+	u64 clock_pelt;
+	u64 lost_idle_time;
 
 	atomic_t nr_iowait;
 
@@ -927,6 +929,40 @@ static inline u64 rq_clock_task(struct rq *rq)
 {
 	lockdep_assert_held(&rq->lock);
 	return rq->clock_task;
+}
+
+/*
+ * The clock_pelt scales the time to reflect the effective amount of
+ * computation done during the running delta time but then sync back to
+ * clock_task when rq is idle.
+ */
+static inline void update_rq_clock_pelt(struct rq *rq, s64 delta)
+{
+	if (unlikely(!rq->curr || is_idle_task(rq->curr))) {
+		/* The rq is idle, we can sync to clock_task */
+		rq->clock_pelt = rq_clock_task(rq);
+		return;
+	}
+
+	/*
+	 * When a rq runs at a lower compute capacity, it will need
+	 * more time to do the same amount of work than at max
+	 * capacity. In order to be invariant, we scale the delta to
+	 * reflect how much work has been really done.
+	 */
+	delta = delta * (s64)arch_scale_cpu_capacity(NULL, cpu_of(rq)) >>
+		SCHED_CAPACITY_SHIFT;
+	delta = delta * (s64)arch_scale_freq_capacity(NULL, cpu_of(rq)) >>
+		SCHED_CAPACITY_SHIFT;
+
+	rq->clock_pelt += delta;
+}
+
+static inline u64 rq_clock_pelt(struct rq *rq)
+{
+	lockdep_assert_held(&rq->lock);
+
+	return rq->clock_pelt - rq->lost_idle_time;
 }
 
 #define RQCF_REQ_SKIP	0x01
