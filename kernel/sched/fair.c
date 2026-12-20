@@ -3351,6 +3351,38 @@ static inline void cfs_rq_util_change(struct cfs_rq *cfs_rq)
  * Since both these conditions indicate a changed cfs_rq->avg.load we should
  * call update_tg_load_avg() when this function returns true.
  */
+#ifdef CONFIG_SMP
+void update_irq_load_avg(struct rq *rq, u64 running)
+{
+	int ret;
+
+	/*
+	 * We can't use clock_pelt because irq time is not accounted in
+	 * clock_task. Instead we directly scale the running time to
+	 * reflect the real amount of computation
+	 */
+	running = cap_scale(running, arch_scale_freq_capacity(NULL, cpu_of(rq)));
+	running = cap_scale(running, arch_scale_cpu_capacity(NULL, cpu_of(rq)));
+
+	/*
+	 * We know the time that has been used by interrupt since last update
+	 * but we don't when. Let be pessimistic and assume that interrupt has
+	 * happened just before the update. This is not so far from reality
+	 * because interrupt will most probably wake up task and trig an update
+	 * of rq clock during which the metric is updated.
+	 * We start to decay with normal context time and then we add the
+	 * interrupt context time.
+	 * We can safely remove running from rq->clock because
+	 * rq->clock += delta with delta >= running
+	 */
+	ret = __update_load_avg(rq->clock - running, cpu_of(rq), &rq->avg_irq,
+					0, 0, NULL);
+	ret += __update_load_avg(rq->clock, cpu_of(rq), &rq->avg_irq,
+					1, 1, NULL);
+	(void)ret;
+}
+#endif
+
 static inline int
 update_cfs_rq_load_avg(u64 now, struct cfs_rq *cfs_rq, bool update_freq)
 {

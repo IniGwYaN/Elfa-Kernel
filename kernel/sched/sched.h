@@ -800,6 +800,7 @@ struct rq {
 	u64 age_stamp;
 	u64 idle_stamp;
 	u64 avg_idle;
+	struct sched_avg avg_irq;
 
 	/* This is used to determine avg_idle's max value */
 	u64 max_idle_balance_cost;
@@ -2013,6 +2014,20 @@ static inline unsigned long cpu_util_rt(struct rq *rq)
 	return min(util, arch_scale_cpu_capacity(NULL, cpu_of(rq)));
 }
 
+static inline unsigned long cpu_util_irq(struct rq *rq)
+{
+	return rq->avg_irq.util_avg;
+}
+
+static inline
+unsigned long scale_irq_capacity(unsigned long util, unsigned long irq, unsigned long max)
+{
+	util *= (max - irq);
+	util /= max;
+
+	return util;
+}
+
 /*
  * effective_cpu_util - estimate the utilization of a CPU
  * @cpu: the CPU to estimate
@@ -2020,22 +2035,30 @@ static inline unsigned long cpu_util_rt(struct rq *rq)
  * @min: OUT, minimum utilization
  * @max: OUT, maximum capacity of the CPU
  *
- * Mainline helper without uclamp, thermal pressure and IRQ pressure,
- * none of which are tracked for PELT on this kernel.
+ * Mainline helper without uclamp and thermal pressure, neither of which
+ * is tracked for PELT on this kernel.
  */
 static inline unsigned long
 effective_cpu_util(int cpu, unsigned long util_cfs,
 		   unsigned long *min, unsigned long *max)
 {
 	struct rq *rq = cpu_rq(cpu);
-	unsigned long util;
+	unsigned long util, irq;
 
 	if (min)
 		*min = 0;
 
 	*max = arch_scale_cpu_capacity(NULL, cpu);
 
+	irq = cpu_util_irq(rq);
+
+	if (unlikely(irq >= *max))
+		return *max;
+
 	util = util_cfs + cpu_util_rt(rq);
+
+	util = scale_irq_capacity(util, irq, *max);
+	util += irq;
 
 	return min(util, *max);
 }
@@ -2168,6 +2191,8 @@ static inline void sched_rt_avg_update(struct rq *rq, u64 rt_delta)
 {
 	rq->rt_avg += rt_delta * arch_scale_freq_capacity(NULL, cpu_of(rq));
 }
+
+void update_irq_load_avg(struct rq *rq, u64 running);
 #else
 static inline void sched_rt_avg_update(struct rq *rq, u64 rt_delta) { }
 static inline void sched_avg_update(struct rq *rq) { }
