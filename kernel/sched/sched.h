@@ -1890,14 +1890,16 @@ extern bool walt_disabled;
 
 static inline unsigned long task_util(struct task_struct *p)
 {
+	unsigned long est;
+
 #ifdef CONFIG_SCHED_WALT
 	if (!walt_disabled && sysctl_sched_use_walt_task_util)
 		return p->ravg.demand /
 		       (sched_ravg_window >> SCHED_CAPACITY_SHIFT);
 #endif
-	return max(p->se.avg.util_avg,
-		   (unsigned long)(READ_ONCE(p->se.avg.util_est) &
-				   ~UTIL_AVG_UNCHANGED));
+	est = READ_ONCE(p->se.avg.util_est.enqueued) & ~UTIL_AVG_UNCHANGED;
+	est = max(est, (unsigned long)READ_ONCE(p->se.avg.util_est.ewma));
+	return max(p->se.avg.util_avg, est);
 }
 
 /*
@@ -1939,7 +1941,7 @@ static inline unsigned long __cpu_util(int cpu, int delta)
 	} else
 #endif
 		util = max_t(u64, util,
-			     READ_ONCE(cpu_rq(cpu)->cfs.avg.util_est));
+			     READ_ONCE(cpu_rq(cpu)->cfs.avg.util_est.enqueued));
 	delta += util;
 	if (delta < 0)
 		return 0;
@@ -2002,7 +2004,7 @@ cpu_util_freq_pelt(int cpu)
 	u64 util = rq->cfs.avg.util_avg;
 	unsigned long capacity = capacity_orig_of(cpu);
 
-	util = max_t(u64, util, READ_ONCE(rq->cfs.avg.util_est));
+	util = max_t(u64, util, READ_ONCE(rq->cfs.avg.util_est.enqueued));
 	util *= (100 + per_cpu(sched_load_boost, cpu));
 	do_div(util, 100);
 

@@ -1423,11 +1423,16 @@ struct load_weight {
  * Then it is the load_weight's responsibility to consider overflow
  * issues.
  */
+struct util_est {
+	unsigned int enqueued;
+	unsigned int ewma;
+};
+
 struct sched_avg {
 	u64 last_update_time, load_sum;
 	u32 util_sum, period_contrib;
 	unsigned long load_avg, util_avg;
-	unsigned int util_est;
+	struct util_est util_est;
 };
 
 #ifdef CONFIG_SCHEDSTATS

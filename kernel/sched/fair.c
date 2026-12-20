@@ -3029,8 +3029,8 @@ __update_load_avg(u64 now, int cpu, struct sched_avg *sa,
 				div_u64(cfs_rq->runnable_load_sum, LOAD_AVG_MAX);
 		}
 		sa->util_avg = sa->util_sum / LOAD_AVG_MAX;
-		if (sa->util_est & UTIL_AVG_UNCHANGED)
-			sa->util_est &= ~UTIL_AVG_UNCHANGED;
+		if (sa->util_est.enqueued & UTIL_AVG_UNCHANGED)
+			sa->util_est.enqueued &= ~UTIL_AVG_UNCHANGED;
 	}
 
 	return decayed;
@@ -5011,7 +5011,9 @@ static unsigned long capacity_orig_of(int cpu);
 
 static inline unsigned long _task_util_est(struct task_struct *p)
 {
-	return READ_ONCE(p->se.avg.util_est) & ~UTIL_AVG_UNCHANGED;
+	struct util_est ue = READ_ONCE(p->se.avg.util_est);
+
+	return max(ue.ewma, ue.enqueued & ~UTIL_AVG_UNCHANGED);
 }
 
 static inline unsigned long task_util_est(struct task_struct *p)
@@ -5027,9 +5029,9 @@ static inline void util_est_enqueue(struct cfs_rq *cfs_rq,
 	if (!sched_feat(UTIL_EST))
 		return;
 
-	enqueued  = cfs_rq->avg.util_est;
+	enqueued  = cfs_rq->avg.util_est.enqueued;
 	enqueued += _task_util_est(p);
-	WRITE_ONCE(cfs_rq->avg.util_est, enqueued);
+	WRITE_ONCE(cfs_rq->avg.util_est.enqueued, enqueued);
 }
 
 static inline void util_est_dequeue(struct cfs_rq *cfs_rq,
@@ -5040,45 +5042,53 @@ static inline void util_est_dequeue(struct cfs_rq *cfs_rq,
 	if (!sched_feat(UTIL_EST))
 		return;
 
-	enqueued  = cfs_rq->avg.util_est;
+	enqueued  = cfs_rq->avg.util_est.enqueued;
 	enqueued -= min_t(unsigned int, enqueued, _task_util_est(p));
-	WRITE_ONCE(cfs_rq->avg.util_est, enqueued);
+	WRITE_ONCE(cfs_rq->avg.util_est.enqueued, enqueued);
 }
 
-static inline void util_est_update(struct sched_entity *se)
+static inline bool within_margin(int value, int margin)
 {
-	unsigned int ewma, dequeued, last_ewma_diff;
+	return ((unsigned int)(value + margin - 1) < (2 * margin - 1));
+}
+
+static inline void util_est_update(struct cfs_rq *cfs_rq,
+			   struct task_struct *p,
+			   bool task_sleep)
+{
+	long last_ewma_diff, last_enqueued_diff;
+	struct util_est ue;
 
 	if (!sched_feat(UTIL_EST))
 		return;
 
-	ewma = READ_ONCE(se->avg.util_est);
-
-	/*
-	 * If the PELT values have not changed since enqueue time,
-	 * skip the util_est update.
-	 */
-	if (ewma & UTIL_AVG_UNCHANGED)
+	if (!task_sleep)
 		return;
 
-	dequeued = READ_ONCE(se->avg.util_avg);
+	ue = p->se.avg.util_est;
+	if (ue.enqueued & UTIL_AVG_UNCHANGED)
+		return;
 
-	/* Reset on utilization increases, smooth decreases only. */
-	if (ewma <= dequeued) {
-		ewma = dequeued;
-		goto done;
+	last_enqueued_diff = ue.enqueued;
+	ue.enqueued = task_util(p);
+
+	last_ewma_diff = ue.enqueued - ue.ewma;
+	last_enqueued_diff -= ue.enqueued;
+	if (within_margin(last_ewma_diff, UTIL_EST_MARGIN)) {
+		if (!within_margin(last_enqueued_diff, UTIL_EST_MARGIN))
+			goto done;
+		return;
 	}
 
-	last_ewma_diff = ewma - dequeued;
-	if (last_ewma_diff < UTIL_EST_MARGIN)
-		goto done;
+	if (task_util(p) > capacity_orig_of(cpu_of(rq_of(cfs_rq))))
+		return;
 
-	ewma <<= UTIL_EST_WEIGHT_SHIFT;
-	ewma -= last_ewma_diff;
-	ewma >>= UTIL_EST_WEIGHT_SHIFT;
+	ue.ewma <<= UTIL_EST_WEIGHT_SHIFT;
+	ue.ewma += last_ewma_diff;
+	ue.ewma >>= UTIL_EST_WEIGHT_SHIFT;
 done:
-	ewma |= UTIL_AVG_UNCHANGED;
-	WRITE_ONCE(se->avg.util_est, ewma);
+	ue.enqueued |= UTIL_AVG_UNCHANGED;
+	WRITE_ONCE(p->se.avg.util_est, ue);
 }
 
 static unsigned long cpu_util(int cpu);
@@ -5194,7 +5204,7 @@ static void dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 	int task_sleep = flags & DEQUEUE_SLEEP;
 
 	util_est_dequeue(&rq->cfs, p);
-	util_est_update(&p->se);
+	util_est_update(&rq->cfs, p, task_sleep);
 
 #ifdef CONFIG_SMP
 	/*
