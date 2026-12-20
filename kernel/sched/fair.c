@@ -5112,6 +5112,12 @@ static inline void util_est_update(struct cfs_rq *cfs_rq,
 
 	last_enqueued_diff = ue.enqueued;
 	ue.enqueued = task_util(p);
+	if (sched_feat(UTIL_EST_FASTUP)) {
+		if (ue.ewma < ue.enqueued) {
+			ue.ewma = ue.enqueued;
+			goto done;
+		}
+	}
 
 	last_ewma_diff = ue.enqueued - ue.ewma;
 	last_enqueued_diff -= ue.enqueued;

@@ -113,3 +113,4 @@ SCHED_FEAT(EAS_USE_NEED_IDLE, true)
 
 /* Estimated utilization of enqueued tasks */
 SCHED_FEAT(UTIL_EST, true)
+SCHED_FEAT(UTIL_EST_FASTUP, true)
