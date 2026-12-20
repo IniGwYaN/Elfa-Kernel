@@ -1892,7 +1892,9 @@ static inline unsigned long task_util(struct task_struct *p)
 		return p->ravg.demand /
 		       (sched_ravg_window >> SCHED_CAPACITY_SHIFT);
 #endif
-	return p->se.avg.util_avg;
+	return max(p->se.avg.util_avg,
+		   (unsigned long)(READ_ONCE(p->se.avg.util_est) &
+				   ~UTIL_AVG_UNCHANGED));
 }
 
 /*
