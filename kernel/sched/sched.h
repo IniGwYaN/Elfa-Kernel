@@ -2002,6 +2002,7 @@ cpu_util_freq_pelt(int cpu)
 	u64 util = rq->cfs.avg.util_avg;
 	unsigned long capacity = capacity_orig_of(cpu);
 
+	util = max_t(u64, util, READ_ONCE(rq->cfs.avg.util_est));
 	util *= (100 + per_cpu(sched_load_boost, cpu));
 	do_div(util, 100);
 
