@@ -1885,6 +1885,9 @@ static inline unsigned long capacity_orig_of(int cpu)
 
 extern bool walt_disabled;
 
+#define UTIL_EST_WEIGHT_SHIFT	2
+#define UTIL_AVG_UNCHANGED	0x80000000U
+
 static inline unsigned long task_util(struct task_struct *p)
 {
 #ifdef CONFIG_SCHED_WALT
@@ -1923,9 +1926,6 @@ static inline unsigned long task_util(struct task_struct *p)
  * capacity_orig) as it useful for predicting the capacity required after task
  * migrations (scheduler-driven DVFS).
  */
-#define UTIL_EST_WEIGHT_SHIFT	2
-#define UTIL_AVG_UNCHANGED	0x80000000U
-
 static inline unsigned long __cpu_util(int cpu, int delta)
 {
 	u64 util = cpu_rq(cpu)->cfs.avg.util_avg;

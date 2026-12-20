@@ -6523,7 +6523,7 @@ boosted_cpu_util(int cpu, struct sched_walt_cpu_load *walt_load)
 static inline unsigned long
 boosted_task_util(struct task_struct *p)
 {
-	unsigned long util = task_util(p);
+	unsigned long util = task_util_est(p);
 	long margin = schedtune_task_margin(p);
 
 	trace_sched_boost_task(p, util, margin);
@@ -7096,7 +7096,7 @@ static unsigned long cpu_estimated_capacity(int cpu, struct task_struct *p)
 	if (task_in_cum_window_demand(cpu_rq(cpu), p))
 		tutil = 0;
 	else
-		tutil = task_util(p);
+		tutil = task_util_est(p);
 
 	estimated_capacity = cpu_util_cum(cpu, tutil);
 
@@ -7249,7 +7249,7 @@ retry:
 			 * accounting. However, the blocked utilization may be zero.
 			 */
 			wake_util = cpu_util_wake(i, p);
-			new_util = wake_util + task_util(p);
+			new_util = wake_util + task_util_est(p);
 			spare_cap = capacity_orig_of(i) - wake_util;
 
 			if (spare_cap > most_spare_cap) {
@@ -7594,7 +7594,7 @@ static int wake_cap(struct task_struct *p, int cpu, int prev_cpu)
 	/* Bring task utilization in sync with prev_cpu */
 	sync_entity_load_avg(&p->se);
 
-	return min_cap * 1024 < task_util(p) * capacity_margin;
+	return min_cap * 1024 < task_util_est(p) * capacity_margin;
 }
 
 static inline int wake_to_idle(struct task_struct *p)
