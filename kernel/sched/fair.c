@@ -5182,8 +5182,8 @@ static void dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 	struct sched_entity *se = &p->se;
 	int task_sleep = flags & DEQUEUE_SLEEP;
 
-	util_est_update(&p->se);
 	util_est_dequeue(&rq->cfs, p);
+	util_est_update(&p->se);
 
 #ifdef CONFIG_SMP
 	/*

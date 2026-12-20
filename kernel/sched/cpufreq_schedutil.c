@@ -215,7 +215,6 @@ static void sugov_get_util(unsigned long *util, unsigned long *max, int cpu)
 	*max = cfs_max;
 
 	*util = boosted_cpu_util(cpu, &loadcpu->walt_load);
-	*util = max(*util, (unsigned long)READ_ONCE(rq->cfs.avg.util_est));
 }
 
 static void sugov_set_iowait_boost(struct sugov_cpu *sg_cpu, u64 time,
@@ -982,8 +981,8 @@ static int sugov_init(struct cpufreq_policy *policy)
 	sysctl_sched_use_walt_cpu_util = 0;
 	sysctl_sched_use_walt_task_util = 0;
 
-	tunables->iowait_boost_enable = false;
-	tunables->exp_util = false;
+	tunables->iowait_boost_enable = true;
+	tunables->exp_util = true;
 
 	policy->governor_data = sg_policy;
 	sg_policy->tunables = tunables;
