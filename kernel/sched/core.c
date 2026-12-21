@@ -1408,7 +1408,7 @@ static void __init init_uclamp_rq(struct rq *rq)
 	rq->uclamp_flags = 0;
 }
 
-#ifdef CONFIG_UCLAMP_TASK
+
 static void __init init_uclamp(void)
 {
 	struct uclamp_se uc_max = {};
