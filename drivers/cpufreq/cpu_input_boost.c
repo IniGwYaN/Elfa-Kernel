@@ -491,12 +491,14 @@ static int __init cpu_input_boost_init(void)
 		goto unregister_handler;
 	}
 
-	boost_thread = kthread_run_perf_critical(cpu_boost_thread, b, "cpu_boostd");
+	boost_thread = kthread_create(cpu_boost_thread, b, "cpu_boostd");
 	if (!IS_ERR(boost_thread)) {
 		struct cpumask perf_mask;
 
+		boost_thread->flags |= PF_PERF_CRITICAL;
 		cpu_input_boost_perf_mask(&perf_mask);
 		kthread_bind_mask(boost_thread, &perf_mask);
+		wake_up_process(boost_thread);
 	}
 	if (IS_ERR(boost_thread)) {
 		pr_err("Failed to start CPU boost thread, err: %ld\n",
