@@ -1408,6 +1408,7 @@ static void __init init_uclamp_rq(struct rq *rq)
 	rq->uclamp_flags = 0;
 }
 
+#ifdef CONFIG_UCLAMP_TASK
 static void __init init_uclamp(void)
 {
 	struct uclamp_se uc_max = {};
@@ -1434,7 +1435,6 @@ static void __init init_uclamp(void)
 #endif
 	}
 }
-
 #else /* CONFIG_UCLAMP_TASK */
 /* static inline void uclamp_rq_inc(struct rq *rq, struct task_struct *p) { }
 static inline void uclamp_rq_dec(struct rq *rq, struct task_struct *p) { }
