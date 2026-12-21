@@ -1547,7 +1547,6 @@ static void update_rq_clock_task(struct rq *rq, s64 delta)
 
 #if defined(CONFIG_IRQ_TIME_ACCOUNTING) || defined(CONFIG_PARAVIRT_TIME_ACCOUNTING)
 	if ((irq_delta + steal) && sched_feat(NONTASK_CAPACITY)) {
-		sched_rt_avg_update(rq, irq_delta + steal);
 #ifdef CONFIG_IRQ_TIME_ACCOUNTING
 		if (irq_delta)
 			update_irq_load_avg(rq, irq_delta);
