@@ -2555,6 +2555,8 @@ static inline void cpufreq_update_this_cpu(struct rq *rq, unsigned int flags)
 #else
 static inline void cpufreq_update_util(struct rq *rq, unsigned int flags) {}
 static inline void cpufreq_update_this_cpu(struct rq *rq, unsigned int flags) {}
+#endif /* CONFIG_CPU_FREQ */
+
 #ifdef CONFIG_UCLAMP_TASK
 unsigned long uclamp_eff_value(struct task_struct *p, enum uclamp_id clamp_id);
 
@@ -2628,7 +2630,6 @@ static inline bool uclamp_is_used(void)
 	return false;
 }
 #endif /* CONFIG_UCLAMP_TASK */
-#endif /* CONFIG_CPU_FREQ */
 
 #ifdef arch_scale_freq_capacity
 #ifndef arch_scale_freq_invariant
