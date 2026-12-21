@@ -388,8 +388,10 @@ static void sugov_update_single(struct update_util_data *hook, u64 time,
 		sugov_iowait_boost(sg_cpu, &util, &max);
 		sugov_walt_adjust(sg_cpu, &util, &max);
 		
-		if (util * 100 < max * 80)
-			util = mult_frac(util, 90, 100);
+		if (util * 100 < max * 60)
+			util = mult_frac(util, 80, 100);
+		else if (util * 100 < max * 80)
+			util = mult_frac(util, 95, 100);
 			
 		next_f = get_next_freq(sg_policy, util, max);
 		/*
