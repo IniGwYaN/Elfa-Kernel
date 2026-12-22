@@ -2131,13 +2131,13 @@ cpu_util_freq_pelt(int cpu)
 {
 	struct rq *rq = cpu_rq(cpu);
 	unsigned long capacity = capacity_orig_of(cpu);
-	u64 util;
+	u64 util, est;
 
 #ifdef CONFIG_SCHED_WALT
 	util = div64_u64(freq_policy_load(rq) * 100,
 			 walt_cpu_util_freq_divisor);
-	util = max_t(u64, util,
-		     READ_ONCE(rq->cfs.avg.util_est.enqueued) * 3 / 4);
+	est = READ_ONCE(rq->cfs.avg.util_est.enqueued) * 3 / 4;
+	util = max_t(u64, util, min_t(u64, est, util + 256));
 #else
 	util = rq->cfs.avg.util_avg;
 #endif
