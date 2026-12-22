@@ -916,8 +916,8 @@ static int sugov_init(struct cpufreq_policy *policy)
 	 * since WALT expects so by default.
 	 */
 	tunables->up_rate_limit_us = 500;
-	tunables->down_rate_limit_us = 30000;
-	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
+	tunables->down_rate_limit_us = 50000;
+	tunables->hispeed_load = 95;
 	tunables->hispeed_freq = 0;
 
 	tunables->iowait_boost_enable = false;
