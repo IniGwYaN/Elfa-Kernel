@@ -2136,8 +2136,6 @@ cpu_util_freq_pelt(int cpu)
 #ifdef CONFIG_SCHED_WALT
 	util = div64_u64(freq_policy_load(rq) * 100,
 			 walt_cpu_util_freq_divisor);
-	util = max_t(u64, util,
-		     READ_ONCE(rq->cfs.avg.util_est.enqueued) * 3 / 4);
 #else
 	util = rq->cfs.avg.util_avg;
 #endif
