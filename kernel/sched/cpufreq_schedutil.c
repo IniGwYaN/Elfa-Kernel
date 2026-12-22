@@ -140,6 +140,11 @@ static void sugov_update_commit(struct sugov_policy *sg_policy, u64 time,
 	if (sg_policy->next_freq == next_freq)
 		return;
 
+	if (sg_policy->next_freq != UINT_MAX &&
+	    abs((int)next_freq - (int)sg_policy->next_freq) * 100 <
+	    sg_policy->next_freq * 5)
+		return;
+
 	if (sugov_up_down_rate_limit(sg_policy, time, next_freq))
 		return;
 
@@ -189,7 +194,7 @@ static unsigned int get_next_freq(struct sugov_policy *sg_policy,
 	unsigned int freq = arch_scale_freq_invariant() ?
 				policy->cpuinfo.max_freq : policy->cur;
 
-	freq = (freq + (freq >> 2)) * util / max;
+	freq = (freq + (freq >> 3)) * util / max;
 	trace_sugov_next_freq(policy->cpu, util, max, freq);
 
 	if (freq == sg_policy->cached_raw_freq && sg_policy->next_freq != UINT_MAX)
@@ -911,7 +916,7 @@ static int sugov_init(struct cpufreq_policy *policy)
 	 * since WALT expects so by default.
 	 */
 	tunables->up_rate_limit_us = 500;
-	tunables->down_rate_limit_us = 10000;
+	tunables->down_rate_limit_us = 20000;
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = 0;
 
