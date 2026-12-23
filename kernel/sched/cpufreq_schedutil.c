@@ -126,7 +126,8 @@ static bool sugov_up_down_rate_limit(struct sugov_policy *sg_policy, u64 time,
 			return true;
 
 	if (next_freq < sg_policy->next_freq &&
-	    delta_ns < sg_policy->down_rate_delay_ns)
+	    delta_ns < sg_policy->down_rate_delay_ns &&
+	    next_freq * 4 > sg_policy->next_freq)
 			return true;
 
 	return false;
