@@ -917,7 +917,7 @@ static int sugov_init(struct cpufreq_policy *policy)
 	 */
 	tunables->up_rate_limit_us = 500;
 	tunables->down_rate_limit_us = 50000;
-	tunables->hispeed_load = 95;
+	tunables->hispeed_load = 98;
 	tunables->hispeed_freq = 0;
 
 	tunables->iowait_boost_enable = false;
