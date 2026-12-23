@@ -59,6 +59,9 @@ static DEFINE_SPINLOCK(suspend_lock);
 #define TAG "msm_adreno_tz: "
 
 static unsigned int adrenoboost;
+static unsigned int tz_load_scale = 75;
+module_param(tz_load_scale, uint, 0644);
+MODULE_PARM_DESC(tz_load_scale, "Busy time scale sent to TZ in percent");
 
 static u64 suspend_time;
 static u64 suspend_start;
@@ -432,13 +435,13 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 	 * increase frequency.  Otherwise run the normal algorithm.
 	 */
 	if (!priv->disable_busy_time_burst &&
-			priv->bin.busy_time > CEILING) {
+			priv->bin.busy_time * tz_load_scale / 100 > CEILING) {
 		val = -1 * level;
 	} else {
 
 		scm_data[0] = level;
 		scm_data[1] = priv->bin.total_time;
-		scm_data[2] = priv->bin.busy_time;
+		scm_data[2] = priv->bin.busy_time * tz_load_scale / 100;
 		scm_data[3] = context_count;
 		__secure_tz_update_entry3(scm_data, sizeof(scm_data),
 					&val, sizeof(val), priv);
@@ -451,6 +454,8 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 	 * frequency changes.
 	 */
 	if (val) {
+		if (val < -2)
+			val = -2;
 		level += val;
 		level = max(level, 0);
 		level = min_t(int, level, devfreq->profile->max_state - 1);
