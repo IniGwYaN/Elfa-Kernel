@@ -227,10 +227,14 @@ void  LZ4_free(void* p);
 # define FREEMEM(p)        free(p)
 #endif
 
-#if ! LZ4_FREESTANDING
-#  include <linux/string.h> /* memset, memcpy */
+#include <linux/string.h> /* memset, memcpy, memmove */
+#ifndef LZ4_memcpy
+#  define LZ4_memcpy(d,s,n) memcpy((d),(s),(n))
 #endif
-#if !defined(LZ4_memset)
+#ifndef LZ4_memmove
+#  define LZ4_memmove(d,s,n) memmove((d),(s),(n))
+#endif
+#ifndef LZ4_memset
 #  define LZ4_memset(p,v,s) memset((p),(v),(s))
 #endif
 #define MEM_INIT(p,v,s)   LZ4_memset((p),(v),(s))

@@ -109,6 +109,19 @@ extern "C" {
  *    All LZ4F_* functions are not supported.
  *  - See tests/freestanding.c to check its basic setup.
  */
+#ifdef __KERNEL__
+#include <linux/string.h>
+#ifndef LZ4_memcpy
+#  define LZ4_memcpy(d,s,n) memcpy((d),(s),(n))
+#endif
+#ifndef LZ4_memset
+#  define LZ4_memset(p,v,s) memset((p),(v),(s))
+#endif
+#ifndef LZ4_memmove
+#  define LZ4_memmove(d,s,n) memmove((d),(s),(n))
+#endif
+#endif
+
 #if defined(LZ4_FREESTANDING) && (LZ4_FREESTANDING == 1)
 #  define LZ4_HEAPMODE 0
 #  define LZ4HC_HEAPMODE 0
