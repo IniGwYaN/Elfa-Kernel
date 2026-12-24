@@ -23,6 +23,10 @@ config CPU_IDLE_GOV_LADDER
 config CPU_IDLE_GOV_MENU
 	bool "Menu governor (for tickless system)"
 
+config CPU_IDLE_GOV_NAP
+	bool "Neural Adaptive Predictor governor"
+	depends on ARM64
+
 config DT_IDLE_STATES
 	bool
 
