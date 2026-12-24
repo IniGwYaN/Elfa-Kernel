@@ -2134,7 +2134,7 @@ cpu_util_freq_pelt(int cpu)
 	u64 util;
 
 #ifdef CONFIG_SCHED_WALT
-	util = div64_u64(freq_policy_load(rq) * 80,
+	util = div64_u64(freq_policy_load(rq) * 70,
 			 walt_cpu_util_freq_divisor);
 #else
 	util = rq->cfs.avg.util_avg;
