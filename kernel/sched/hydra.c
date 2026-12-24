@@ -211,7 +211,7 @@ static void hydra_detect_clusters(void)
 static bool hydra_match_thread(struct task_struct *t)
 {
 	int i;
-	char *patterns;
+	char patterns[sizeof(sched_hydra_thread_patterns)];
 	char *token, *rest;
 	bool matched = false;
 
@@ -221,14 +221,11 @@ static bool hydra_match_thread(struct task_struct *t)
 			return true;
 	}
 
-	/* 2. Check dynamic patterns if configured */
+	/* 2. Check dynamic patterns if configured (atomic-safe, no alloc) */
 	if (strlen(sched_hydra_thread_patterns) == 0)
 		return false;
 
-	patterns = kstrdup(sched_hydra_thread_patterns, GFP_KERNEL);
-	if (!patterns)
-		return false;
-
+	strlcpy(patterns, sched_hydra_thread_patterns, sizeof(patterns));
 	rest = patterns;
 	while ((token = strsep(&rest, ",")) != NULL) {
 		token = strim(token);
@@ -237,7 +234,6 @@ static bool hydra_match_thread(struct task_struct *t)
 			break;
 		}
 	}
-	kfree(patterns);
 	return matched;
 }
 
@@ -608,8 +604,15 @@ static void probe_sched_process_fork(void *ignore,
 {
 	int pid = READ_ONCE(sched_hydra_pid);
 
-	if (pid > 0 && parent->tgid == pid)
+	if (pid > 0 && parent->tgid == pid) {
 		hydra_queue_work(&hydra_fork_work);
+	} else if (pid == 0 && parent->tgid > 0 &&
+		   static_branch_likely(&sched_hydra_enable_key) &&
+		   hydra_match_thread(child)) {
+		/* Auto-target the process whose render thread just spawned */
+		if (cmpxchg(&sched_hydra_pid, 0, parent->tgid) == 0)
+			hydra_queue_work(&hydra_fork_work);
+	}
 }
 
 static void probe_sched_process_exit(void *ignore, struct task_struct *p)
