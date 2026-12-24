@@ -2134,20 +2134,8 @@ cpu_util_freq_pelt(int cpu)
 	u64 util;
 
 #ifdef CONFIG_SCHED_WALT
-	{
-		u64 raw = div64_u64(freq_policy_load(rq) * 100,
-				    walt_cpu_util_freq_divisor);
-		u64 knee = capacity * 80 / 100;
-
-		if (raw <= knee) {
-			util = raw * 70 / 100;
-		} else {
-			u64 low = knee * 70 / 100;
-
-			util = low + (raw - knee) * (capacity - low) /
-				      (capacity - knee);
-		}
-	}
+	util = div64_u64(freq_policy_load(rq) * 70,
+			 walt_cpu_util_freq_divisor);
 #else
 	util = rq->cfs.avg.util_avg;
 #endif
