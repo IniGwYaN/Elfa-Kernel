@@ -755,6 +755,19 @@ else
 KBUILD_CFLAGS   += -O2
 endif
 
+# SDM845 (Kryo 385: Cortex-A75 + Cortex-A55)
+arm64-cpu-flags := $(call cc-option,-mcpu=cortex-a75.cortex-a55,\
+		     $(call cc-option,-mcpu=cortex-a55))
+arm64-cpu-flags += $(call cc-option,-mtune=cortex-a75.cortex-a55,\
+		     $(call cc-option,-mtune=cortex-a55))
+arm64-cpu-flags += $(call cc-option,-march=armv8.2-a+crypto)
+ifdef CONFIG_ARM64
+KBUILD_CFLAGS	+= $(arm64-cpu-flags) -fomit-frame-pointer -pipe \
+		   -funroll-loops -ftree-vectorize
+KBUILD_AFLAGS	+= $(arm64-cpu-flags)
+LDFLAGS		+= -O2
+endif
+
 ifdef CONFIG_CC_WERROR
 KBUILD_CFLAGS	+= -Werror
 endif
