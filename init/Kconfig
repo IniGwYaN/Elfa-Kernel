@@ -1434,6 +1434,13 @@ config NET_NS
 
 endif # NAMESPACES
 
+config SCHED_HYDRA
+	bool "High-Yield Dynamic Render Affinity (HYDRA)"
+	depends on ARM64
+	help
+	  On-demand game thread optimizer: boosts nice and big-core affinity
+	  for render threads of a target process via /proc/sys/kernel/hydra_*.
+
 config SCHED_AUTOGROUP
 	bool "Automatic process group scheduling"
 	select CGROUPS
