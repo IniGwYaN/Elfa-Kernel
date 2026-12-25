@@ -1,30 +1,3 @@
-
-#ifdef CONFIG_BOEFFLA_WL_BLOCKER
-#include "boeffla_wl_blocker.h"
-static bool check_for_block(struct wakeup_source *ws)
-{
-    char wakelock_name[52] = {0};
-    int length;
-    if (wl_blocker_debug) printk("Boeffla WL blocker: %s requested
-", ws->name);
-    if (!wl_blocker_active) return false;
-    if (ws) {
-        length = strlen(ws->name);
-        if ((length > 50) || (length < 1)) return false;
-        sprintf(wakelock_name, ";%s;", ws->name);
-        if(strstr(list_wl_search, wakelock_name) == NULL) return false;
-        if (wl_blocker_debug) printk("Boeffla WL blocker: %s blocked
-", ws->name);
-        if (ws->active) {
-            wakeup_source_deactivate(ws);
-            if (wl_blocker_debug) printk("Boeffla WL blocker: %s killed
-", ws->name);
-        }
-        return true;
-    }
-    return false;
-}
-#endif
 /*
  * drivers/base/power/wakeup.c - System wakeup events framework
  *
@@ -588,11 +561,48 @@ static void wakeup_source_activate(struct wakeup_source *ws)
  * wakeup_source_report_event - Report wakeup event using the given source.
  * @ws: Wakeup source to report the event for.
  */
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+static bool check_for_block(struct wakeup_source *ws)
+{
+	char wakelock_name[52] = {0};
+	int length;
+
+	if (wl_blocker_debug)
+		printk("Boeffla WL blocker: %s requested\n", ws->name);
+
+	if (!wl_blocker_active)
+		return false;
+
+	if (ws) {
+		length = strlen(ws->name);
+		if ((length > 50) || (length < 1))
+			return false;
+
+		sprintf(wakelock_name, ";%s;", ws->name);
+
+		if (strstr(list_wl_search, wakelock_name) == NULL)
+			return false;
+
+		if (wl_blocker_debug)
+			printk("Boeffla WL blocker: %s blocked\n", ws->name);
+
+		if (ws->active) {
+			wakeup_source_deactivate(ws);
+			if (wl_blocker_debug)
+				printk("Boeffla WL blocker: %s killed\n", ws->name);
+		}
+
+		return true;
+	}
+
+	return false;
+}
+#endif
+
 static void wakeup_source_report_event(struct wakeup_source *ws)
 {
 #ifdef CONFIG_BOEFFLA_WL_BLOCKER
-	if (!check_for_block(ws))
-	{
+	if (!check_for_block(ws)) {
 #endif
 	ws->event_count++;
 	/* This is racy, but the counter is approximate anyway. */
