@@ -141,11 +141,6 @@ static void sugov_update_commit(struct sugov_policy *sg_policy, u64 time,
 	if (sg_policy->next_freq == next_freq)
 		return;
 
-	if (sg_policy->next_freq != UINT_MAX &&
-	    abs((int)next_freq - (int)sg_policy->next_freq) * 100 <
-	    sg_policy->next_freq * 8)
-		return;
-
 	if (sugov_up_down_rate_limit(sg_policy, time, next_freq))
 		return;
 
@@ -916,9 +911,9 @@ static int sugov_init(struct cpufreq_policy *policy)
 	 * intializing up_rate/down_rate to 0 explicitly in kernel
 	 * since WALT expects so by default.
 	 */
-	tunables->up_rate_limit_us = 1000;
-	tunables->down_rate_limit_us = 100000;
-	tunables->hispeed_load = 99;
+	tunables->up_rate_limit_us = 0;
+	tunables->down_rate_limit_us = 20000;
+	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = 0;
 
 	tunables->iowait_boost_enable = false;
