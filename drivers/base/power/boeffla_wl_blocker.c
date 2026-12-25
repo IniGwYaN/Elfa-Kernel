@@ -35,6 +35,8 @@
 #include <linux/device.h>
 #include <linux/miscdevice.h>
 #include <linux/printk.h>
+#include <linux/string.h>
+#include <linux/types.h>
 #include "boeffla_wl_blocker.h"
 
 

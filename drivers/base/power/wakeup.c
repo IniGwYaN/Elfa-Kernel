@@ -562,13 +562,20 @@ static void wakeup_source_activate(struct wakeup_source *ws)
  * @ws: Wakeup source to report the event for.
  */
 #ifdef CONFIG_BOEFFLA_WL_BLOCKER
+char list_wl_search[LENGTH_LIST_WL_SEARCH] = {0};
+bool wl_blocker_active = true;
+bool wl_blocker_debug = false;
+
+static void wakeup_source_deactivate(struct wakeup_source *ws);
+
 static bool check_for_block(struct wakeup_source *ws)
 {
 	char wakelock_name[52] = {0};
 	int length;
 
 	if (wl_blocker_debug)
-		printk("Boeffla WL blocker: %s requested\n", ws->name);
+		printk("Boeffla WL blocker: %s requested
+", ws->name);
 
 	if (!wl_blocker_active)
 		return false;
@@ -584,12 +591,14 @@ static bool check_for_block(struct wakeup_source *ws)
 			return false;
 
 		if (wl_blocker_debug)
-			printk("Boeffla WL blocker: %s blocked\n", ws->name);
+			printk("Boeffla WL blocker: %s blocked
+", ws->name);
 
 		if (ws->active) {
 			wakeup_source_deactivate(ws);
 			if (wl_blocker_debug)
-				printk("Boeffla WL blocker: %s killed\n", ws->name);
+				printk("Boeffla WL blocker: %s killed
+", ws->name);
 		}
 
 		return true;
