@@ -380,6 +380,12 @@ jobs:
 
           fi
 
+          if [[ "${{ inputs.sched }}" == "stock" ]]; then
+
+            cp sched-stock/cpufreq_schedutil.c kernel/sched/cpufreq_schedutil.c
+
+          fi
+
           if [[ "${{ inputs.susfs }}" == "off" ]]; then
 
             FILES="$FILES,vendor/xiaomi/nosusfs.config"
