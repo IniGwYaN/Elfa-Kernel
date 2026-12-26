@@ -382,7 +382,7 @@ jobs:
 
           if [[ "${{ inputs.sched }}" == "stock" ]]; then
 
-            cp "$GITHUB_WORKSPACE/sched-stock/cpufreq_schedutil.c" "$GITHUB_WORKSPACE/device_kernel/kernel/sched/cpufreq_schedutil.c"
+            cp "$GITHUB_WORKSPACE/sched-stock/cpufreq_schedutil.c" "$GITHUB_WORKSPACE/kernel/sched/cpufreq_schedutil.c"
 
           fi
 
