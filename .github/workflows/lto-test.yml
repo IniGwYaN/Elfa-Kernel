@@ -382,7 +382,7 @@ jobs:
 
           if [[ "${{ inputs.sched }}" == "stock" ]]; then
 
-            cp sched-stock/cpufreq_schedutil.c kernel/sched/cpufreq_schedutil.c
+            R=$(git rev-parse --show-toplevel); cp "$R/sched-stock/cpufreq_schedutil.c" "$R/kernel/sched/cpufreq_schedutil.c"
 
           fi
 
