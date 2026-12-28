@@ -3200,7 +3200,7 @@
 				};
 
 				thermal-hal-cfg {
-					temperature = <115000>;
+					temperature = <120000>;
 					hysteresis = <5000>;
 					type = "passive";
 				};
@@ -3221,7 +3221,7 @@
 				};
 
 				thermal-hal-cfg {
-					temperature = <115000>;
+					temperature = <120000>;
 					hysteresis = <5000>;
 					type = "passive";
 				};
@@ -3242,7 +3242,7 @@
 				};
 
 				thermal-hal-cfg {
-					temperature = <115000>;
+					temperature = <120000>;
 					hysteresis = <5000>;
 					type = "passive";
 				};
@@ -3263,7 +3263,7 @@
 				};
 
 				thermal-hal-cfg {
-					temperature = <115000>;
+					temperature = <120000>;
 					hysteresis = <5000>;
 					type = "passive";
 				};
@@ -3314,7 +3314,7 @@
 				};
 
 				thermal-hal-cfg {
-					temperature = <115000>;
+					temperature = <120000>;
 					hysteresis = <5000>;
 					type = "passive";
 				};
@@ -3335,7 +3335,7 @@
 				};
 
 				thermal-hal-cfg {
-					temperature = <115000>;
+					temperature = <120000>;
 					hysteresis = <5000>;
 					type = "passive";
 				};
@@ -3356,7 +3356,7 @@
 				};
 
 				thermal-hal-cfg {
-					temperature = <115000>;
+					temperature = <120000>;
 					hysteresis = <5000>;
 					type = "passive";
 				};
@@ -3377,7 +3377,7 @@
 				};
 
 				thermal-hal-cfg {
-					temperature = <115000>;
+					temperature = <120000>;
 					hysteresis = <5000>;
 					type = "passive";
 				};
@@ -3398,7 +3398,7 @@
 				};
 
 				thermal-hal-cfg {
-					temperature = <115000>;
+					temperature = <120000>;
 					hysteresis = <5000>;
 					type = "passive";
 				};
@@ -3419,7 +3419,7 @@
 				};
 
 				thermal-hal-cfg {
-					temperature = <115000>;
+					temperature = <120000>;
 					hysteresis = <5000>;
 					type = "passive";
 				};
