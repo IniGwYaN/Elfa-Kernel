@@ -369,7 +369,8 @@ static int cpufreq_thermal_notifier(struct notifier_block *nb,
 	 * Similarly, if policy minimum set by the user is less than
 	 * the floor_frequency, then adjust the policy->min.
 	 */
-	cpufreq_verify_within_limits(policy, floor_freq, clipped_freq);
+	/* floor state (min-state cooling) can pin policy->min at max freq; only clip max */
+	cpufreq_verify_within_limits(policy, 0, clipped_freq);
 	mutex_unlock(&cooling_list_lock);
 
 	return NOTIFY_OK;
