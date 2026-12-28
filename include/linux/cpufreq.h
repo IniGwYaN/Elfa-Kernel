@@ -18,6 +18,7 @@
 #include <linux/notifier.h>
 #include <linux/spinlock.h>
 #include <linux/sysfs.h>
+#include <linux/printk.h>
 
 /*********************************************************************
  *                        CPUFREQ INTERFACE                          *
@@ -376,8 +377,13 @@ void *cpufreq_get_driver_data(void);
 static inline void cpufreq_verify_within_limits(struct cpufreq_policy *policy,
 		unsigned int min, unsigned int max)
 {
-	if (policy->min < min)
+	if (policy->min < min) {
+		pr_info("cpufreq: min raised cpu%u %u -> %u by %pS
+",
+			policy->cpu, policy->min, min,
+			__builtin_return_address(0));
 		policy->min = min;
+	}
 	if (policy->max < min)
 		policy->max = min;
 	if (policy->min > max)
