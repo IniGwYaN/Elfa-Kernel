@@ -374,13 +374,14 @@ int cpufreq_unregister_driver(struct cpufreq_driver *driver_data);
 const char *cpufreq_get_current_driver(void);
 void *cpufreq_get_driver_data(void);
 
+void cpufreq_note_min_raised(unsigned int cpu, unsigned int old,
+			     unsigned int val, void *ret);
+
 static inline void cpufreq_verify_within_limits(struct cpufreq_policy *policy,
 		unsigned int min, unsigned int max)
 {
 	if (policy->min < min) {
-		pr_info("cpufreq: min raised cpu%u %u -> %u by %pS
-",
-			policy->cpu, policy->min, min,
+		cpufreq_note_min_raised(policy->cpu, policy->min, min,
 			__builtin_return_address(0));
 		policy->min = min;
 	}
