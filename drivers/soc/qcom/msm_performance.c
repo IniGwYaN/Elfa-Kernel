@@ -247,7 +247,7 @@ static int perf_adjust_notify(struct notifier_block *nb, unsigned long val,
 
 	pr_debug("msm_perf: CPU%u policy before: %u:%u kHz\n", cpu,
 						policy->min, policy->max);
-	pr_debug("msm_perf: CPU%u seting min:max %u:%u kHz\n", cpu, min, max);
+	pr_debug("msm_perf: CPU%u seting min:max %u:%u kHz\n", cpu, 0, max);
 
 	/* ignore min floor votes from userspace; keep max cap */
 	cpufreq_verify_within_limits(policy, 0, max);
