@@ -871,8 +871,8 @@ static int sugov_init(struct cpufreq_policy *policy)
 		return -EBUSY;
 
 	/* schedutil drives PELT; WALT is only for the walt governor */
-	sysctl_sched_use_walt_cpu_util = 0;
-	sysctl_sched_use_walt_task_util = 0;
+	sysctl_sched_use_walt_cpu_util = 1;
+	sysctl_sched_use_walt_task_util = 1;
 
 	cpufreq_enable_fast_switch(policy);
 
