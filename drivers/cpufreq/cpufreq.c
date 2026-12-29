@@ -27,6 +27,8 @@
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/slab.h>
+#include <linux/proc_fs.h>
+#include <linux/seq_file.h>
 #include <linux/suspend.h>
 #include <linux/syscore_ops.h>
 #include <linux/tick.h>
@@ -78,6 +80,13 @@ void cpufreq_note_min_raised(unsigned int cpu, unsigned int old,
 		 "cpu%u %u->%u by %pS", cpu, old, val, ret);
 	pr_info("cpufreq: min raised %s
 ", cpufreq_min_raised);
+}
+
+static int cpufreq_min_raised_show(struct seq_file *m, void *v)
+{
+	seq_printf(m, "%s
+", cpufreq_min_raised);
+	return 0;
 }
 static DEFINE_RWLOCK(cpufreq_driver_lock);
 
@@ -2728,6 +2737,8 @@ static int __init cpufreq_core_init(void)
 
 	cpufreq_global_kobject = kobject_create_and_add("cpufreq", &cpu_subsys.dev_root->kobj);
 	BUG_ON(!cpufreq_global_kobject);
+	proc_create_single("cpufreq_min_raised", 0444, NULL,
+			   cpufreq_min_raised_show);
 
 	return 0;
 }
