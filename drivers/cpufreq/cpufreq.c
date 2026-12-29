@@ -71,23 +71,21 @@ static struct cpufreq_driver *cpufreq_driver;
 static DEFINE_PER_CPU(struct cpufreq_policy *, cpufreq_cpu_data);
 
 static char cpufreq_min_raised[192] = "none";
-module_param_named(min_raised, cpufreq_min_raised, charp, 0444);
 
 void cpufreq_note_min_raised(unsigned int cpu, unsigned int old,
 			     unsigned int val, void *ret)
 {
 	snprintf(cpufreq_min_raised, sizeof(cpufreq_min_raised),
 		 "cpu%u %u->%u by %pS", cpu, old, val, ret);
-	pr_info("cpufreq: min raised %s
-", cpufreq_min_raised);
+	pr_info("cpufreq: min raised %s\n", cpufreq_min_raised);
 }
 
 static int cpufreq_min_raised_show(struct seq_file *m, void *v)
 {
-	seq_printf(m, "%s
-", cpufreq_min_raised);
+	seq_printf(m, "%s\n", cpufreq_min_raised);
 	return 0;
 }
+
 static DEFINE_RWLOCK(cpufreq_driver_lock);
 
 /* Flag to suspend/resume CPUFreq governors */
