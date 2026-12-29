@@ -86,6 +86,18 @@ static int cpufreq_min_raised_show(struct seq_file *m, void *v)
 	return 0;
 }
 
+static int cpufreq_min_raised_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, cpufreq_min_raised_show, NULL);
+}
+
+static const struct file_operations cpufreq_min_raised_fops = {
+	.open = cpufreq_min_raised_open,
+	.read = seq_read,
+	.llseek = seq_lseek,
+	.release = single_release,
+};
+
 static DEFINE_RWLOCK(cpufreq_driver_lock);
 
 /* Flag to suspend/resume CPUFreq governors */
@@ -2735,8 +2747,8 @@ static int __init cpufreq_core_init(void)
 
 	cpufreq_global_kobject = kobject_create_and_add("cpufreq", &cpu_subsys.dev_root->kobj);
 	BUG_ON(!cpufreq_global_kobject);
-	proc_create_single("cpufreq_min_raised", 0444, NULL,
-			   cpufreq_min_raised_show);
+	proc_create("cpufreq_min_raised", 0444, NULL,
+		    &cpufreq_min_raised_fops);
 
 	return 0;
 }
