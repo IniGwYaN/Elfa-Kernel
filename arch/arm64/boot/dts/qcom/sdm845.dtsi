@@ -3831,8 +3831,8 @@
 
 			trips {
 				active-config {
-					temperature = <100000>;
-					hysteresis = <5000>;
+					temperature = <95000>;
+					hysteresis = <30000>;
 					type = "passive";
 				};
 			};
@@ -3847,8 +3847,8 @@
 
 			trips {
 				active-config {
-					temperature = <100000>;
-					hysteresis = <5000>;
+					temperature = <95000>;
+					hysteresis = <30000>;
 					type = "passive";
 				};
 			};
