@@ -2255,29 +2255,13 @@ static int nvt_drm_notifier_callback(struct notifier_block *self, unsigned long 
 			if (*blank == DRM_BLANK_POWERDOWN) {
 				NVT_LOG("event=%lu, *blank=%d\n", event, *blank);
 				irq_set_affinity(ts->client->irq, cpumask_of(0));
-#if WAKEUP_GESTURE
-				if (bTouchIsAwake) {
-					nvt_enable_reg(ts, true);
-					drm_panel_reset_skip_enable(true);
-				}
-#endif
 				nvt_ts_suspend(&ts->client->dev);
 			}
 		} else if (event == DRM_EVENT_BLANK) {
 			if (*blank == DRM_BLANK_UNBLANK) {
 				NVT_LOG("event=%lu, *blank=%d\n", event, *blank);
 				irq_set_affinity(ts->client->irq, cpu_perf_mask);
-#if WAKEUP_GESTURE
-				if (!bTouchIsAwake) {
-					nvt_ts_resume(&ts->client->dev);
-					drm_panel_reset_skip_enable(false);
-					nvt_enable_reg(ts, false);
-				} else {
-					nvt_ts_resume(&ts->client->dev);
-				}
-#else
 				nvt_ts_resume(&ts->client->dev);
-#endif
 			}
 		}
 	}
