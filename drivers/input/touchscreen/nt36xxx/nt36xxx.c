@@ -1385,7 +1385,7 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 #if WAKEUP_GESTURE
 	if (likely(bTouchIsAwake == 0)) {
 		input_id = (uint8_t)(point_data[1] >> 3);
-		if (input_id <= DATA_PROTOCOL) {
+		if (input_id == GESTURE_DOUBLE_CLICK) {
 			nvt_ts_wakeup_gesture_report(input_id, point_data);
 			nvt_irq_enable(true);
 		}
