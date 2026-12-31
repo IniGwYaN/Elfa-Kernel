@@ -2212,6 +2212,8 @@ static int32_t nvt_ts_resume(struct device *dev)
 		nvt_check_fw_reset_state(RESET_STATE_REK);
 	}
 
+	disable_irq_wake(ts->client->irq);
+	nvt_irq_enable(false);
 	nvt_irq_enable(true);
 
 	if (ts->ts_pinctrl) {
