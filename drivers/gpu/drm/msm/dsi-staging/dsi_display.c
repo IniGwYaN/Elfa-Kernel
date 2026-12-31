@@ -167,20 +167,13 @@ int dsi_display_set_backlight(void *display, u32 bl_lvl)
 	panel = dsi_display->panel;
 	drm_dev = dsi_display->drm_dev;
 
-	dsi_panel_acquire_panel_lock(panel);
+	mutex_lock(&panel->panel_lock);
 	if (!dsi_panel_initialized(panel)) {
 		rc = -EINVAL;
 		goto error;
 	}
 
 	panel->bl_config.bl_level = bl_lvl;
-
-	if (panel->doze_enabled) {
-		if (panel->doze_mode == DSI_DOZE_HBM)
-			bl_lvl = panel->bl_config.bl_doze_hbm;
-		else
-			bl_lvl = panel->bl_config.bl_doze_lpm;
-	}
 
 	/* scale backlight */
 	bl_scale = panel->bl_config.bl_scale;
@@ -213,7 +206,7 @@ int dsi_display_set_backlight(void *display, u32 bl_lvl)
 	}
 
 error:
-	dsi_panel_release_panel_lock(panel);
+	mutex_unlock(&panel->panel_lock);
 	return rc;
 }
 
@@ -1213,7 +1206,9 @@ int dsi_display_set_power(struct drm_connector *connector,
 		if (dev->pre_state != SDE_MODE_DPMS_LP1 &&
 					dev->pre_state != SDE_MODE_DPMS_LP2)
 			break;
+		drm_notifier_call_chain(DRM_EARLY_EVENT_BLANK, &g_notify_data);
 		rc = dsi_panel_set_nolp(display->panel);
+		drm_notifier_call_chain(DRM_EVENT_BLANK, &g_notify_data);
 		break;
 	}
 	dev->pre_state = power_mode;
