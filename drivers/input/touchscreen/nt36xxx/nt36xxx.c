@@ -2210,7 +2210,6 @@ static int32_t nvt_ts_resume(struct device *dev)
 		nvt_check_fw_reset_state(RESET_STATE_REK);
 	}
 
-#if !WAKEUP_GESTURE
 	nvt_irq_enable(true);
 
 	if (ts->ts_pinctrl) {
@@ -2224,7 +2223,6 @@ static int32_t nvt_ts_resume(struct device *dev)
 	} else {
 		NVT_ERR("Failed to init pinctrl\n");
 	}
-#endif
 
 #ifdef CONFIG_TOUCHSCREEN_NT36XXX_ESD_PROTECT
 	nvt_esd_check_enable(false);
