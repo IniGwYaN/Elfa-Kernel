@@ -77,19 +77,19 @@ const uint16_t touch_key_array[TOUCH_KEY_NUM] = {
 
 #if WAKEUP_GESTURE
 const uint16_t gesture_key_array[] = {
-	KEY_RESERVED,  //GESTURE_WORD_C
-	KEY_RESERVED,  //GESTURE_WORD_W
-	KEY_RESERVED,  //GESTURE_WORD_V
-	KEY_POWER,  //GESTURE_DOUBLE_CLICK
-	KEY_RESERVED,  //GESTURE_WORD_Z
-	KEY_RESERVED,  //GESTURE_WORD_M
-	KEY_RESERVED,  //GESTURE_WORD_O
-	KEY_RESERVED,  //GESTURE_WORD_e
-	KEY_RESERVED,  //GESTURE_WORD_S
-	KEY_RESERVED,  //GESTURE_SLIDE_UP
-	KEY_RESERVED,  //GESTURE_SLIDE_DOWN
-	KEY_RESERVED,  //GESTURE_SLIDE_LEFT
-	KEY_RESERVED,  //GESTURE_SLIDE_RIGHT
+	KEY_POWER,  //GESTURE_WORD_C
+	KEY_POWER,  //GESTURE_WORD_W
+	KEY_POWER,  //GESTURE_WORD_V
+	KEY_WAKEUP, //GESTURE_DOUBLE_CLICK
+	KEY_POWER,  //GESTURE_WORD_Z
+	KEY_POWER,  //GESTURE_WORD_M
+	KEY_POWER,  //GESTURE_WORD_O
+	KEY_POWER,  //GESTURE_WORD_e
+	KEY_POWER,  //GESTURE_WORD_S
+	KEY_POWER,  //GESTURE_SLIDE_UP
+	KEY_POWER,  //GESTURE_SLIDE_DOWN
+	KEY_POWER,  //GESTURE_SLIDE_LEFT
+	KEY_POWER,  //GESTURE_SLIDE_RIGHT
 };
 #endif
 
@@ -1385,10 +1385,8 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 #if WAKEUP_GESTURE
 	if (likely(bTouchIsAwake == 0)) {
 		input_id = (uint8_t)(point_data[1] >> 3);
-		if (input_id == GESTURE_DOUBLE_CLICK) {
-			nvt_ts_wakeup_gesture_report(input_id, point_data);
-			nvt_irq_enable(true);
-		}
+		nvt_ts_wakeup_gesture_report(input_id, point_data);
+		nvt_irq_enable(true);
 		goto XFER_ERROR;
 	}
 #endif
@@ -1688,9 +1686,6 @@ static int32_t nvt_ts_probe(struct i2c_client *client, const struct i2c_device_i
 		return -ENOMEM;
 	}
 
-#if WAKEUP_GESTURE
-	ts->gesture_enabled = 1;
-#endif
 	ts->client = client;
 	i2c_set_clientdata(client, ts);
 
@@ -1824,7 +1819,6 @@ static int32_t nvt_ts_probe(struct i2c_client *client, const struct i2c_device_i
 			NVT_ERR("request irq failed. ret=%d\n", ret);
 			goto err_int_request_failed;
 		} else {
-			irq_set_affinity(ts->client->irq, cpu_perf_mask);
 			nvt_irq_enable(false);
 			NVT_LOG("request irq %d succeed\n", client->irq);
 		}
@@ -2188,8 +2182,6 @@ return:
 *******************************************************/
 static int32_t nvt_ts_resume(struct device *dev)
 {
-	int ret = 0;
-
 	if (bTouchIsAwake) {
 		NVT_LOG("Touch is already resume\n");
 		return 0;
@@ -2212,8 +2204,7 @@ static int32_t nvt_ts_resume(struct device *dev)
 		nvt_check_fw_reset_state(RESET_STATE_REK);
 	}
 
-	disable_irq_wake(ts->client->irq);
-	nvt_irq_enable(false);
+#if !WAKEUP_GESTURE
 	nvt_irq_enable(true);
 
 	if (ts->ts_pinctrl) {
@@ -2227,6 +2218,7 @@ static int32_t nvt_ts_resume(struct device *dev)
 	} else {
 		NVT_ERR("Failed to init pinctrl\n");
 	}
+#endif
 
 #ifdef CONFIG_TOUCHSCREEN_NT36XXX_ESD_PROTECT
 	nvt_esd_check_enable(false);
@@ -2256,29 +2248,24 @@ static int nvt_drm_notifier_callback(struct notifier_block *self, unsigned long 
 		if (event == DRM_EARLY_EVENT_BLANK) {
 			if (*blank == DRM_BLANK_POWERDOWN) {
 				NVT_LOG("event=%lu, *blank=%d\n", event, *blank);
-				irq_set_affinity(ts->client->irq, cpumask_of(0));
-				if (bTouchIsAwake) {
 #if WAKEUP_GESTURE
+				if (ts->gesture_enabled) {
 					nvt_enable_reg(ts, true);
 					drm_panel_reset_skip_enable(true);
-#endif
-					nvt_ts_suspend(&ts->client->dev);
 				}
+#endif
+				nvt_ts_suspend(&ts->client->dev);
 			}
 		} else if (event == DRM_EVENT_BLANK) {
 			if (*blank == DRM_BLANK_UNBLANK) {
 				NVT_LOG("event=%lu, *blank=%d\n", event, *blank);
-				irq_set_affinity(ts->client->irq, cpu_perf_mask);
 #if WAKEUP_GESTURE
-				if (!bTouchIsAwake) {
-					nvt_ts_resume(&ts->client->dev);
+				if (ts->gesture_enabled) {
 					drm_panel_reset_skip_enable(false);
-				} else {
-					nvt_ts_resume(&ts->client->dev);
+					nvt_enable_reg(ts, false);
 				}
-#else
-				nvt_ts_resume(&ts->client->dev);
 #endif
+				nvt_ts_resume(&ts->client->dev);
 			}
 		}
 	}
