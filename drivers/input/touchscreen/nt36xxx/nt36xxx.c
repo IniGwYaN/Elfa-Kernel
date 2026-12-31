@@ -1386,6 +1386,7 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 	if (likely(bTouchIsAwake == 0)) {
 		input_id = (uint8_t)(point_data[1] >> 3);
 		if (input_id == GESTURE_DOUBLE_CLICK) {
+			drm_panel_reset_skip_enable(true);
 			nvt_ts_wakeup_gesture_report(input_id, point_data);
 			nvt_irq_enable(true);
 		}
@@ -2258,7 +2259,6 @@ static int nvt_drm_notifier_callback(struct notifier_block *self, unsigned long 
 				if (bTouchIsAwake) {
 #if WAKEUP_GESTURE
 					nvt_enable_reg(ts, true);
-					drm_panel_reset_skip_enable(true);
 #endif
 					nvt_ts_suspend(&ts->client->dev);
 				}
