@@ -222,6 +222,9 @@ static void dsi_bridge_pre_enable(struct drm_bridge *bridge)
 		__pm_relax(&prim_panel_wakelock);
 		if (dev->fp_quickon &&
 			(dev->doze_state == DRM_BLANK_LP1 || dev->doze_state == DRM_BLANK_LP2)) {
+			event = DRM_BLANK_POWERDOWN;
+			drm_notifier_call_chain(DRM_EARLY_EVENT_BLANK, &g_notify_data);
+			drm_notifier_call_chain(DRM_EVENT_BLANK, &g_notify_data);
 			dev->fp_quickon = false;
 		}
 		pr_info("%s panel already on\n", __func__);
@@ -482,6 +485,9 @@ static void dsi_bridge_post_disable(struct drm_bridge *bridge)
 
 	if (dev->doze_state == DRM_BLANK_LP1 || dev->doze_state == DRM_BLANK_LP2) {
 		pr_err("%s doze state can't power off panel\n", __func__);
+		event = DRM_BLANK_POWERDOWN;
+		drm_notifier_call_chain(DRM_EARLY_EVENT_BLANK, &g_notify_data);
+		drm_notifier_call_chain(DRM_EVENT_BLANK, &g_notify_data);
 		return;
 	}
 
