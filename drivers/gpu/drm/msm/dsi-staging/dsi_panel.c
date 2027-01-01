@@ -704,12 +704,7 @@ static int dsi_panel_power_on(struct dsi_panel *panel)
 	if (g_panel->panel_reset_skip) {
 		pr_info("%s: panel reset skip\n", __func__);
 
-		if (panel->off_keep_reset) {
-			rc = dsi_panel_reset(panel);
-			if (rc) {
-				pr_err("[%s] failed to reset panel, rc=%d\n", panel->name, rc);
-			}
-		}
+		
 		return rc;
 	}
 
@@ -4217,14 +4212,14 @@ int dsi_panel_set_lp1(struct dsi_panel *panel)
 		return 0;
 
 	mutex_lock(&panel->panel_lock);
-	rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_LP1);
-	if (rc)
-		pr_err("[%s] failed to send DSI_CMD_SET_LP1 cmd, rc=%d\n",
-		       panel->name, rc);
-
 	rc = dsi_panel_set_doze_status(panel, true);
 	if (rc)
 		pr_err("[%s] unable to set doze on, rc=%d\n",
+		       panel->name, rc);
+
+	rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_LP1);
+	if (rc)
+		pr_err("[%s] failed to send DSI_CMD_SET_LP1 cmd, rc=%d\n",
 		       panel->name, rc);
 
 	mutex_unlock(&panel->panel_lock);
