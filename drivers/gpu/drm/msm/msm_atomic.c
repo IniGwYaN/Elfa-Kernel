@@ -17,6 +17,7 @@
  */
 
 #include <linux/msm_drm_notify.h>
+#include <drm/drm_notifier.h>
 #include <linux/notifier.h>
 
 #include "msm_drv.h"
