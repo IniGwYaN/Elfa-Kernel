@@ -704,12 +704,7 @@ static int dsi_panel_power_on(struct dsi_panel *panel)
 	if (g_panel->panel_reset_skip) {
 		pr_info("%s: panel reset skip\n", __func__);
 
-		if (panel->off_keep_reset) {
-			rc = dsi_panel_reset(panel);
-			if (rc) {
-				pr_err("[%s] failed to reset panel, rc=%d\n", panel->name, rc);
-			}
-		}
+		
 		return rc;
 	}
 
