@@ -107,6 +107,8 @@ end:
 	return intf_connected;
 }
 
+extern int aod_bw_floor;
+
 static void _sde_core_perf_calc_crtc(struct sde_kms *kms,
 		struct drm_crtc *crtc,
 		struct drm_crtc_state *state,
@@ -170,6 +172,20 @@ static void _sde_core_perf_calc_crtc(struct sde_kms *kms,
 			perf->max_per_pipe_ib[i] = kms->perf.fix_core_ib_vote;
 		}
 		perf->core_clk_rate = kms->perf.fix_core_clk_rate;
+	}
+
+	if (aod_bw_floor && !perf->bw_ctl[SDE_POWER_HANDLE_DBUS_ID_MNOC] &&
+			state->active &&
+			sde_crtc_get_intf_mode(crtc) == INTF_MODE_VIDEO) {
+		u64 ab = (u64)state->adjusted_mode.hdisplay *
+			state->adjusted_mode.vdisplay *
+			drm_mode_vrefresh(&state->adjusted_mode) * 4;
+		perf->bw_ctl[SDE_POWER_HANDLE_DBUS_ID_MNOC] = ab;
+		perf->bw_ctl[SDE_POWER_HANDLE_DBUS_ID_LLCC] = ab;
+		perf->bw_ctl[SDE_POWER_HANDLE_DBUS_ID_EBI] = ab;
+		perf->max_per_pipe_ib[SDE_POWER_HANDLE_DBUS_ID_MNOC] = max_t(u64, ab, 9600000000ULL);
+		perf->max_per_pipe_ib[SDE_POWER_HANDLE_DBUS_ID_LLCC] = max_t(u64, ab, 4800000000ULL);
+		perf->max_per_pipe_ib[SDE_POWER_HANDLE_DBUS_ID_EBI] = max_t(u64, ab, 800000000ULL);
 	}
 
 	trace_sde_perf_calc_crtc(crtc->base.id,

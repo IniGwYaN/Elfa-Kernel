@@ -67,6 +67,8 @@ static const struct drm_prop_enum_list e_power_mode[] = {
 	{SDE_MODE_DPMS_OFF,	"OFF"},
 };
 
+extern int aod_bl;
+
 static int sde_backlight_device_update_status(struct backlight_device *bd)
 {
 	int brightness;
@@ -98,6 +100,12 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 
 	if (!bl_lvl && brightness)
 		bl_lvl = 1;
+
+	if (!bl_lvl && display->panel->doze_enabled &&
+			bd->props.power == FB_BLANK_UNBLANK &&
+			!(bd->props.state & (BL_CORE_FBBLANK | BL_CORE_SUSPENDED)) &&
+			aod_bl)
+		bl_lvl = min(aod_bl, display->panel->bl_config.bl_max_level);
 
 	if (bl_lvl && bl_lvl < display->panel->bl_config.bl_min_level
 		&& !display->panel->bl_config.bl_remap_flag)

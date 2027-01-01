@@ -128,11 +128,11 @@ MODULE_PARM_DESC(fbdev, "Enable fbdev compat layer");
 module_param(fbdev, bool, 0600);
 #endif
 
-int aod_bl = 0;
+int aod_bl = 400;
 MODULE_PARM_DESC(aod_bl, "AOD backlight level");
 module_param(aod_bl, int, 0644);
 EXPORT_SYMBOL(aod_bl);
-int aod_bw_floor = 0;
+int aod_bw_floor = 1;
 MODULE_PARM_DESC(aod_bw_floor, "AOD bandwidth floor");
 module_param(aod_bw_floor, int, 0644);
 EXPORT_SYMBOL(aod_bw_floor);
