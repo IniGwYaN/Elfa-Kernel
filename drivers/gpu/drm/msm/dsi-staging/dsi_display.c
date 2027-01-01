@@ -175,6 +175,13 @@ int dsi_display_set_backlight(void *display, u32 bl_lvl)
 
 	panel->bl_config.bl_level = bl_lvl;
 
+	if (panel->doze_enabled) {
+		if (panel->doze_mode == DSI_DOZE_HBM)
+			bl_lvl = panel->bl_config.bl_doze_hbm;
+		else
+			bl_lvl = panel->bl_config.bl_doze_lpm;
+	}
+
 	/* scale backlight */
 	bl_scale = panel->bl_config.bl_scale;
 	bl_temp = bl_lvl * bl_scale / MAX_BL_SCALE_LEVEL;
