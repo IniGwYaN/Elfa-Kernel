@@ -17,7 +17,6 @@
  */
 
 #include <linux/msm_drm_notify.h>
-#include <drm/drm_notifier.h>
 #include <linux/notifier.h>
 
 #include "msm_drv.h"
@@ -257,14 +256,11 @@ msm_disable_outputs(struct drm_device *dev, struct drm_atomic_state *old_state)
 		DRM_DEBUG_ATOMIC("disabling [ENCODER:%d:%s]\n",
 				 encoder->base.id, encoder->name);
 
-		if (connector->dev->doze_state != DRM_BLANK_LP1 &&
-		    connector->dev->doze_state != DRM_BLANK_LP2) {
-			blank = MSM_DRM_BLANK_POWERDOWN;
-			notifier_data.data = &blank;
-			notifier_data.id = crtc_idx;
-			msm_drm_notifier_call_chain(MSM_DRM_EARLY_EVENT_BLANK,
-						     &notifier_data);		}
-
+		blank = MSM_DRM_BLANK_POWERDOWN;
+		notifier_data.data = &blank;
+		notifier_data.id = crtc_idx;
+		msm_drm_notifier_call_chain(MSM_DRM_EARLY_EVENT_BLANK,
+					     &notifier_data);
 		/*
 		 * Each encoder has at most one connector (since we always steal
 		 * it away), so we won't call disable hooks twice.
