@@ -214,7 +214,7 @@ env:
 
   NEED_SAFE_DTBO : false
 
-  ROM_TEXT : "lineage20_a13-lto"
+  ROM_TEXT : "lineage22_a13-lto"
 
   KBUILD_BUILD_USER : "root"
 
@@ -264,7 +264,7 @@ jobs:
 
   build-kernel:
 
-    name: POCO F1 beryllium (LineageOS 20, kernel 4.9)
+    name: POCO F1 beryllium (LineageOS 22, kernel 4.9)
 
     runs-on: ubuntu-24.04
 
