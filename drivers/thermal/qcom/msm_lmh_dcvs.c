@@ -616,7 +616,7 @@ static int limits_dcvs_probe(struct platform_device *pdev)
 		return PTR_ERR(tzdev);
 
 	if (thermal_dummy_blocked())
-		lmh_set_trips(hw, 90000, 100000);
+		lmh_set_trips(hw, 100000, 110000);
 
 	switch (affinity) {
 	case 0:
