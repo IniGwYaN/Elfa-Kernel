@@ -264,7 +264,7 @@ jobs:
 
   build-kernel:
 
-    name: POCO F1 beryllium (LineageOS 22, kernel 4.9)
+    name: Elfa V1 - POCO F1 beryllium (LineageOS 22, kernel 4.9)
 
     runs-on: ubuntu-24.04
 

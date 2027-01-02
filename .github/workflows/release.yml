@@ -1,4 +1,4 @@
-name: Final release (all variants)
+name: Elfa V1 release (all variants)
 
 on:
   workflow_dispatch:
