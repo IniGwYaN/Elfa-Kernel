@@ -12,7 +12,7 @@ on:
 
         description: Varian fstab yang diuji
 
-        options: [dynamic, nse, default]
+        options: [dynamic, nse, se]
 
         default: dynamic
 
@@ -264,7 +264,7 @@ jobs:
 
   build-kernel:
 
-    name: Elfa V1 - POCO F1 beryllium (LineageOS 22, kernel 4.9)
+    name: Elfa V1 - ${{ inputs.variant }} - ${{ inputs.profile }}
 
     runs-on: ubuntu-24.04
 
@@ -632,9 +632,9 @@ jobs:
 
               ;;
 
-            default)
+            se)
 
-              echo "[+] Applying Default (System_Ext) fstab..."
+              echo "[+] Applying SE (System_Ext) fstab..."
 
               patch -p1 < /tmp/Patches/fstab/fstab-default.patch
 

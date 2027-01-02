@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [dynamic, nse, default]
+        variant: [dynamic, nse, se]
         profile: [gpu710, gpu804, gpu824, gpu834, gpu844]
     uses: ./.github/workflows/lto-test.yml
     with:
@@ -57,7 +57,7 @@ jobs:
             gpu=$(basename "$d")
             for f in "$d"/*.zip; do
               base=$(basename "$f")
-              fst=$(printf '%s' "$base" | grep -oiE '(dynamic|nse|default)' | head -1)
+              fst=$(printf '%s' "$base" | grep -oiE '(dynamic|nse|se)' | head -1)
               Fs=$(printf '%s' "$fst" | sed 's/^./\U&/')
               Gu=$(printf '%s' "$gpu" | tr 'a-z' 'A-Z')
               mv "$f" "named/Elfa-${TAG}-${Fs}-${Gu}.zip"
