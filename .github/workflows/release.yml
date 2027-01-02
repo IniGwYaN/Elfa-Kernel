@@ -45,23 +45,21 @@ jobs:
           echo "RELEASE_TAG=$TAG" >> $GITHUB_ENV
       - uses: actions/download-artifact@v4
         with:
-          pattern: "gpu*"
+          pattern: "*"
           path: artifacts
-          merge-multiple: false
+          merge-multiple: true
       - name: Rename assets (Chimera-style)
         shell: bash
         run: |
           TAG="${{ inputs.tag || format('v{0}', github.run_number) }}"
           mkdir -p named
-          for d in artifacts/gpu*; do
-            gpu=$(basename "$d")
-            for f in "$d"/*.zip; do
-              base=$(basename "$f")
-              fst=$(printf '%s' "$base" | grep -oiE '(dynamic|nse|se)' | head -1)
-              Fs=$(printf '%s' "$fst" | sed 's/^./\U&/')
-              Gu=$(printf '%s' "$gpu" | tr 'a-z' 'A-Z')
-              mv "$f" "named/Elfa-${TAG}-${Fs}-${Gu}.zip"
-            done
+          for f in artifacts/*.zip; do
+            base=$(basename "$f")
+            gpu=$(printf '%s' "$base" | grep -oiE 'gpu(710|804|824|834|844)' | head -1)
+            fst=$(printf '%s' "$base" | grep -oiE '(dynamic|nse|se)' | head -1)
+            Fs=$(printf '%s' "$fst" | sed 's/^./\U&/')
+            Gu=$(printf '%s' "$gpu" | tr 'a-z' 'A-Z')
+            mv "$f" "named/Elfa-${TAG}-${Fs}-${Gu}.zip"
           done
           ls -1 named
       - name: Create Release
