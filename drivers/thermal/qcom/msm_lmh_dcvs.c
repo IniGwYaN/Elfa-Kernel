@@ -288,9 +288,6 @@ static int lmh_get_temp(void *data, int *val)
 
 static int lmh_set_trips(void *data, int low, int high)
 {
-	if (thermal_dummy_blocked())
-		return 0;
-
 	struct limits_dcvs_hw *hw = (struct limits_dcvs_hw *)data;
 	int ret = 0;
 
@@ -617,6 +614,9 @@ static int limits_dcvs_probe(struct platform_device *pdev)
 			&limits_sensor_ops);
 	if (IS_ERR_OR_NULL(tzdev))
 		return PTR_ERR(tzdev);
+
+	if (thermal_dummy_blocked())
+		lmh_set_trips(hw, 90000, 100000);
 
 	switch (affinity) {
 	case 0:
