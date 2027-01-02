@@ -43,25 +43,14 @@ jobs:
           git archive --format=zip --output="release-assets/Elfa-${TAG}-source-${SHORT}.zip" "$SHA"
           echo "SOURCE_ZIP=release-assets/Elfa-${TAG}-source-${SHORT}.zip" >> $GITHUB_ENV
           echo "RELEASE_TAG=$TAG" >> $GITHUB_ENV
-      - name: Download artifacts (API)
+      - name: Download artifacts
         shell: bash
-        run: |
-          mkdir -p artifacts
-          curl -sL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-            "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" \
-            -o artifacts.json
-          python3 - <<'PY'
-          import json, subprocess, os
-          d = json.load(open("artifacts.json"))
-          for a in d["artifacts"]:
-              if not a["name"].endswith(".zip"):
-                  continue
-              subprocess.run(["curl", "-sL", "-H", "Authorization: token " + os.environ["GH_TOKEN"],
-                              a["archive_download_url"], "-o", "artifacts/" + a["name"] + ".dl"], check=True)
-          PY
-          cd artifacts && for f in *.dl; do unzip -oq "$f" && rm -f "$f"; done
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p artifacts
+          gh run download ${{ github.run_id }} -R ${{ github.repository }} -D artifacts
+          find artifacts -type f | head -50
       - name: Rename assets (Chimera-style)
         shell: bash
         run: |
