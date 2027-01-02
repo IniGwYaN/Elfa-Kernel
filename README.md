@@ -1,6 +1,6 @@
 # Elfa Kernel
 
-Custom kernel for **POCO F1 (beryllium)** based on **LineageOS 20 (Android 13)**, Linux **4.9.337**. Built entirely through GitHub Actions; flashable zips are released under the *Releases* tab.
+Custom kernel for **POCO F1 (beryllium)** based on **LineageOS 22**, Linux **4.9.337**. Built entirely through GitHub Actions; flashable zips are released under the *Releases* tab.
 
 ## Features
 
