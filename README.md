@@ -34,7 +34,6 @@ Full LTO (Clang/Proton), single build path. Runner `ubuntu-24.04` + container `u
 
 - POCO F1 (beryllium)
 - Kernel 4.9.337
-- LineageOS 20 / HyperOS 3 (dynamic variant)
 
 ## Related Projects
 
