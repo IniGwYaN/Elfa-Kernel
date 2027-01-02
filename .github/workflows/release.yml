@@ -71,10 +71,7 @@ jobs:
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: Elfa ${{ env.RELEASE_TAG }} (semua varian)
-          body: |
-            1 run: 3 fstab (dynamic/nse/default) x 5 GPU (710 stabil, 804, 824, 834 borderline, 844 lotere).
-            Semua profil GPU: idle 124 MHz + UV 1 corner (frekuensi atas tetap).
-            Source zip = commit persis tag ini.
+          body_path: CHANGELOG.md
           files: |
             named/*.zip
             ${{ env.SOURCE_ZIP }}
