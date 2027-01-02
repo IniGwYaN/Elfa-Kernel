@@ -214,7 +214,7 @@ env:
 
   NEED_SAFE_DTBO : false
 
-  ROM_TEXT : "lineage22_a13-lto"
+  ROM_TEXT : "Elfa-V1"
 
   KBUILD_BUILD_USER : "root"
 
