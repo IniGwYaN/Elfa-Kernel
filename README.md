@@ -17,7 +17,7 @@ Custom kernel for **POCO F1 (beryllium)** based on **LineageOS 20 (Android 13)**
 
 Run the `LTO build` workflow (Actions → Run workflow).
 
-- `variant`: `dynamic` (HyperOS 3 dynamic), `nse`, `default`
+- `variant`: `dynamic`, `nse`, `default`
 - `mode`: `full` (build + pack) or `quick`
 - `profile`: `gpu710`, `gpu804`, `gpu824`, `gpu834`, `gpu844`
 - `sched`: `elfa`
