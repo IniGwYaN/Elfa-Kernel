@@ -1,27 +1,26 @@
 # Elfa Kernel Changelog
 
-## [Elfa v1] - 2027-01-02
+## [V1] - 2027-01-02
 
-Kernel 4.9.337 for POCO F1 (beryllium), LineageOS 20 / HyperOS 3 dynamic.
+Kernel 4.9.337 for POCO F1 (beryllium), source LineageOS 22.
 
 ### Scheduler & CPU
 - BORE scheduler v7.0.0
 - SCHED_HYDRA render thread optimizer
-- WALT (Chimera), EAS CAF + PELT + util_est 5.15
+- WALT (Chimera), EAS CAF
+- PELT + util_est backport from Linux 5.15
 - schedutil default: WALT busy-time util, rate limit 0, iowait boost, 10ms down rate limit
 - core_ctl, sched_tune, input boost (64ms, wake boost 300ms)
 - HZ 300, RCU_BOOST disabled
 
 ### Memory & Performance
-- MGLRU (LRU_GEN) enabled
+- MGLRU backport from Linux 5.15 (LRU_GEN)
 - ZRAM default LZ4, ZSMALLOC, swap
 - Android LMK enabled
 - Boeffla wakelock blocker
 - LZ4 v1.10.0 with fast decode loop
 
 ### Storage
-- EROFS with LZ4 compression
-- F2FS with encryption/security
 - Maple I/O scheduler default
 
 ### Security & Root Hiding
@@ -56,6 +55,6 @@ Kernel 4.9.337 for POCO F1 (beryllium), LineageOS 20 / HyperOS 3 dynamic.
 - Binder, BPF JIT
 
 ### Build & Config
-- Full LTO (Clang/Proton)
+- Full LTO (Clang/Proton), runner ubuntu-24.04 + container ubuntu:focal
 - Variants: dynamic / nse / default
 - Profiles: gpu710 / gpu804 / gpu824 / gpu834 / gpu844
