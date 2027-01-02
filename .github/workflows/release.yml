@@ -47,23 +47,21 @@ jobs:
         with:
           pattern: "gpu*"
           path: artifacts
-          merge-multiple: true
+          merge-multiple: false
       - name: Rename assets (Chimera-style)
         shell: bash
         run: |
           TAG="${{ inputs.tag || format('v{0}', github.run_number) }}"
           mkdir -p named
-          for f in artifacts/*.zip; do
-            base=$(basename "$f")
-            gpu=$(printf '%s' "$base" | grep -oiE 'gpu(710|804|824|834|844)' | head -1)
-            fst=$(printf '%s' "$base" | grep -oiE '(dynamic|nse|default)' | head -1)
-            if [ -n "$gpu" ] && [ -n "$fst" ]; then
+          for d in artifacts/gpu*; do
+            gpu=$(basename "$d")
+            for f in "$d"/*.zip; do
+              base=$(basename "$f")
+              fst=$(printf '%s' "$base" | grep -oiE '(dynamic|nse|default)' | head -1)
               Fs=$(printf '%s' "$fst" | sed 's/^./\U&/')
               Gu=$(printf '%s' "$gpu" | tr 'a-z' 'A-Z')
               mv "$f" "named/Elfa-${TAG}-${Fs}-${Gu}.zip"
-            else
-              mv "$f" "named/$base"
-            fi
+            done
           done
           ls -1 named
       - name: Create Release
