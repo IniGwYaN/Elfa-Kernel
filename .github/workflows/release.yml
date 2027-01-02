@@ -50,7 +50,7 @@ jobs:
         run: |
           mkdir -p artifacts
           gh run download ${{ github.run_id }} -R ${{ github.repository }} -D artifacts
-          find artifacts -type f | head -50
+          find artifacts -type f | head -50 || true
       - name: Rename assets (Chimera-style)
         shell: bash
         run: |
