@@ -14,7 +14,7 @@ Kernel 4.9.337 for POCO F1 (beryllium), source LineageOS 22.
 - HZ 300, RCU_BOOST disabled
 
 ### Memory & Performance
-- MGLRU backport from Linux 5.15 (LRU_GEN)
+- MGLRU (Chacy OS)
 - ZRAM default LZ4, ZSMALLOC, swap
 - Android LMK enabled
 - Boeffla wakelock blocker
